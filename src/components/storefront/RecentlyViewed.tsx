@@ -1,0 +1,34 @@
+"use client";
+
+import { PRODUCT_BY_ID } from "@/data/catalog";
+import { useHydrated } from "@/hooks/useHydrated";
+import { useRecentStore } from "@/store/useShopperStore";
+import { cn } from "@/lib/cn";
+import { ProductRail } from "./FeaturedScroller";
+import { SectionTitle } from "@/components/ui/SectionTitle";
+
+/** The last fragrances you looked at (this browser only). Shows nothing until you have looked at one. */
+export function RecentlyViewed({ className, exclude }: { className?: string; exclude?: string }) {
+  const hydrated = useHydrated();
+  const ids = useRecentStore((s) => s.ids);
+  const clear = useRecentStore((s) => s.clear);
+  const products = (hydrated ? ids : []).filter((id) => id !== exclude).map((id) => PRODUCT_BY_ID[id]).filter(Boolean);
+  if (products.length === 0) return null;
+  return (
+    <section className={cn("section-y-sm", className)} aria-labelledby="recent-title">
+      <div className="page-container">
+        <SectionTitle
+          eyebrow="Pick up where you left off"
+          id="recent-title"
+          title="Recently viewed"
+          actions={
+            <button type="button" onClick={clear} className="inline-flex h-11 items-center rounded-full px-5 font-display text-[0.92rem] font-bold text-muted ring-2 ring-fg/15 transition-colors hover:bg-fg hover:text-bg hover:ring-fg">
+              Clear
+            </button>
+          }
+        />
+        <ProductRail products={products} label="Recently viewed fragrances" className="mt-10" />
+      </div>
+    </section>
+  );
+}
