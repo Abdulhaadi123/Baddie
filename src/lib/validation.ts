@@ -2,7 +2,10 @@
 
 /** Where to go after logging in. Only paths on this site are accepted, so a crafted link cannot send people elsewhere. */
 export function safeNext(value: string | null | undefined, fallback = "/account"): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return fallback;
+  if (!value || value.length > 500 || !value.startsWith("/") || value.startsWith("//")) return fallback;
+  // Browsers drop tabs and line breaks from addresses and read a backslash as a slash, so "/<tab>/evil.test" and
+  // "/\\evil.test" both mean another site. Refuse backslashes and control characters anywhere.
+  if (/[\\\u0000-\u001f\u007f]/.test(value)) return fallback;
   return value;
 }
 
