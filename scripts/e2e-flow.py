@@ -4,7 +4,7 @@
 Walks the whole customer side against a running site: guest checkout (cash on delivery), confirmation and tracking, signing up
 (the guest order only joins the account once the email is verified), email verification and password reset through the mail
 outbox, wishlist sync across sign-out / sign-in, discount codes, a cash-on-delivery checkout with no other way to pay, cancelling an order, saved addresses,
-every static page, the contact form and the newsletter.
+every static page and the contact form. (The search box and the newsletter form are in e2e-search.py.)
 Prints PASS/FAIL per step plus any console problems, and exits 1 if anything failed.
 
 Needs a running site, Python Playwright and Google Chrome. Use a throw-away data directory, because it places real orders:
@@ -273,7 +273,7 @@ with sync_playwright() as p:
         want = 404 if path == "/does-not-exist" else 200
         ok(f"{path} -> {want}", r.status == want and h1.strip() != "", f"{r.status} h1={h1!r}")
 
-    # ---------------------------------------------------------------- 11. contact form and newsletter
+    # ---------------------------------------------------------------- 11. contact form
     go("/contact", 1000)
     page.get_by_role("button", name="Send message").click()
     page.wait_for_timeout(400)
