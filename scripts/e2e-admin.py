@@ -20,6 +20,8 @@ from playwright.sync_api import sync_playwright
 
 from e2e_common import ADMIN_EMAIL, ADMIN_PASSWORD, CHROME_ARGS, Report, open_outbox, path_of, stamp, tiny_png
 
+import utils.transport
+import utils.session
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000").rstrip("/")
 RUN = stamp()
 SUPPORT_EMAIL = f"mina.{RUN}@example.com"

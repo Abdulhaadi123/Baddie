@@ -31,7 +31,6 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
-.env*
 !.env.example
 
 # vercel
@@ -48,3 +47,4 @@ next-env.d.ts
 # python bytecode from the browser test scripts
 __pycache__/
 *.pyc
+config.bat
