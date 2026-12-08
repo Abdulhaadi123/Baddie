@@ -43,8 +43,34 @@ describe("reading the database settings", () => {
     expect(readPostgresSettings({ DATABASE_URL: SUPABASE, POSTGRES_URL: "postgres://other:pw@elsewhere/x" }).host).toContain("supabase");
   });
 
+  it("also finds POSTGRES_URL under the prefix Vercel adds when a database is connected, but never the direct or Prisma variants", () => {
+    const POOLED = "postgres://postgres.abcdefgh:pa55word@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require&supa=base-pooler.x";
+    const DIRECT = "postgres://postgres:pa55word@db.abcdefgh.supabase.co:5432/postgres";
+    const s = readPostgresSettings({
+      STORAGE_POSTGRES_URL: POOLED,
+      STORAGE_POSTGRES_URL_NON_POOLING: DIRECT,
+      STORAGE_POSTGRES_PRISMA_URL: DIRECT,
+      STORAGE_SUPABASE_URL: "https://abcdefgh.supabase.co",
+    });
+    expect(s).toMatchObject({ host: "aws-0-us-east-1.pooler.supabase.com", port: 6543, user: "postgres.abcdefgh" });
+    // the plain names win over a prefixed one, and the same address under two names is not a conflict
+    expect(readPostgresSettings({ STORAGE_POSTGRES_URL: "postgres://other:pw@elsewhere/x", POSTGRES_URL: POOLED }).host).toContain("supabase");
+    expect(readPostgresSettings({ STORAGE_POSTGRES_URL: POOLED, OLD_POSTGRES_URL: POOLED }).port).toBe(6543);
+    // two different addresses are not guessed between; the message names the variables and never an address (it holds the password)
+    let message = "";
+    try {
+      readPostgresSettings({ STORAGE_POSTGRES_URL: POOLED, OLD_POSTGRES_URL: "postgres://x:SENTINEL-PW@elsewhere/y" });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/OLD_POSTGRES_URL, STORAGE_POSTGRES_URL.*DATABASE_URL/);
+    expect(message).not.toContain("SENTINEL-PW");
+    // an address that only the direct or Prisma variants hold is "missing", not picked up
+    expect(() => readPostgresSettings({ STORAGE_POSTGRES_URL_NON_POOLING: DIRECT, STORAGE_POSTGRES_PRISMA_URL: DIRECT })).toThrow(/needs DATABASE_URL/);
+  });
+
   it("says what is missing, and where to find it", () => {
-    expect(() => readPostgresSettings({})).toThrow(/DATABASE_URL.*Transaction pooler/);
+    expect(() => readPostgresSettings({})).toThrow(/DATABASE_URL.*Transaction pooler.*Storage tab/);
     expect(() => readPostgresSettings({ DATABASE_URL: "   " })).toThrow(/DATABASE_URL/);
   });
 

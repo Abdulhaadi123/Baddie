@@ -33,16 +33,41 @@ function words(text: string | undefined): string {
   return trimmed(text).toLowerCase();
 }
 
-/** The connection string, from `DATABASE_URL` or (the name the Vercel and Supabase integration uses) `POSTGRES_URL`. */
+/**
+ * The pooled address as Vercel names it when a database is connected with a prefix (STORAGE_POSTGRES_URL). The direct
+ * (..._NON_POOLING) and Prisma (..._PRISMA_URL) variants do not end this way, so they are never picked up by mistake.
+ */
+const PREFIXED_URL = /^[A-Z][A-Z0-9_]*_(?:POSTGRES|DATABASE)_URL$/;
+
+/** The variables that hold such an address (names only), and the distinct addresses in them. */
+function prefixedUrls(env: Env): { names: string[]; addresses: string[] } {
+  const names = Object.keys(env)
+    .filter((name) => PREFIXED_URL.test(name) && trimmed(env[name]))
+    .sort();
+  return { names, addresses: [...new Set(names.map((name) => trimmed(env[name])))] };
+}
+
+/**
+ * The connection string, from `DATABASE_URL` or (the name the Vercel and Supabase integration uses) `POSTGRES_URL`, or that
+ * name with the prefix Vercel adds when a database is connected (`STORAGE_POSTGRES_URL`). Empty when there is none, and
+ * also when differently prefixed variables hold different addresses: the shop does not guess which database is meant.
+ */
 export function postgresUrlFrom(env: Env): string {
-  return trimmed(env.DATABASE_URL) || trimmed(env.POSTGRES_URL);
+  const own = trimmed(env.DATABASE_URL) || trimmed(env.POSTGRES_URL);
+  if (own) return own;
+  const { addresses } = prefixedUrls(env);
+  return addresses.length === 1 ? addresses[0] : "";
 }
 
 export function readPostgresSettings(env: Env): PostgresSettings {
   const raw = postgresUrlFrom(env);
   if (!raw) {
+    const { names, addresses } = prefixedUrls(env);
+    if (addresses.length > 1) {
+      throw new Error(`These variables hold different database addresses: ${names.join(", ")}. Set DATABASE_URL to the one the shop should use.`);
+    }
     throw new Error(
-      "DB_DRIVER=postgres needs DATABASE_URL, the database connection string. In Supabase it is under Project Settings, Database, Connection string: choose the Transaction pooler and copy the address."
+      "DB_DRIVER=postgres needs DATABASE_URL, the database connection string. In Supabase it is under Project Settings, Database, Connection string: choose the Transaction pooler and copy the address. On Vercel, adding Supabase from the project's Storage tab sets POSTGRES_URL for you."
     );
   }
   const bad = (why: string) =>

@@ -25,6 +25,14 @@ describe("what a live deployment needs", () => {
     expect(deploymentProblems({ ...GOOD, DATABASE_URL: undefined, POSTGRES_URL: vercel, POSTGRES_URL_NON_POOLING: vercel, SUPABASE_URL: "https://abcdefgh.supabase.co" })).toEqual([]);
   });
 
+  it("accepts the same address under the prefix Vercel adds when a database is connected (STORAGE_POSTGRES_URL)", () => {
+    const vercel = "postgres://postgres.abcdefgh:pa55word@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require&supa=base-pooler.x";
+    const prefixed = { STORAGE_POSTGRES_URL: vercel, STORAGE_POSTGRES_URL_NON_POOLING: "postgres://postgres:pa55word@db.abcdefgh.supabase.co:5432/postgres", STORAGE_SUPABASE_URL: "https://abcdefgh.supabase.co" };
+    expect(deploymentProblems({ ...GOOD, DATABASE_URL: undefined, ...prefixed })).toEqual([]);
+    // only the direct variant present: still "no database address", never a quiet pick of the wrong one
+    expect(deploymentProblems({ ...GOOD, DATABASE_URL: undefined, STORAGE_POSTGRES_URL_NON_POOLING: prefixed.STORAGE_POSTGRES_URL_NON_POOLING }).join(" ")).toMatch(/needs DATABASE_URL/);
+  });
+
   it("lists every problem at once when nothing is set, naming each setting", () => {
     const problems = deploymentProblems({});
     expect(problems).toHaveLength(3);
