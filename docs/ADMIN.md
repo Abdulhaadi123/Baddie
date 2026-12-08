@@ -138,8 +138,9 @@ export E2E_DATA_DIR=/tmp/baddie-e2e
 python3 scripts/e2e-flow.py     http://localhost:3100    # a shopper's whole journey
 python3 scripts/e2e-admin.py    http://localhost:3100    # every admin screen and workflow
 python3 scripts/e2e-security.py http://localhost:3100    # access control, forged requests, lockouts
+python3 scripts/e2e-search.py   http://localhost:3100    # the search box and the newsletter form
 ```
 
 Use a throw-away data directory (as above), never your real one: the suites create products, orders, staff and coupons, and read the outbox file to follow emailed links. Each prints PASS/FAIL per step and exits non-zero on any failure.
 
-A fourth script, `scripts/e2e-cloudinary.py`, checks pictures on Cloudinary. It needs its own server, started and built with `STORAGE_DRIVER=cloudinary` and a `CLOUDINARY_URL` (the header of the script has the exact commands). With a made-up URL it checks that the panel works and that a failed upload is reported in plain words and records nothing; with your real one and `CLOUDINARY_LIVE=1` it uploads a small picture, checks that Cloudinary serves it, deletes it and checks that it is gone.
+One more script, `scripts/e2e-cloudinary.py`, checks pictures on Cloudinary. It needs its own server, started and built with `STORAGE_DRIVER=cloudinary` and a `CLOUDINARY_URL` (the header of the script has the exact commands). With a made-up URL it checks that the panel works and that a failed upload is reported in plain words and records nothing; with your real one and `CLOUDINARY_LIVE=1` it uploads a small picture, checks that Cloudinary serves it, deletes it and checks that it is gone.

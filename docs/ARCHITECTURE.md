@@ -22,13 +22,13 @@ BADDIE was started from the structure of ToyTale (a sibling Next.js store) and g
 
 | | |
 | --- | --- |
-| BADDIE source | 353 files, 25,062 lines |
-| Lines identical to the matching ToyTale file | 2,673 (**10.7%**) |
+| BADDIE source | 355 files, 25,211 lines |
+| Lines identical to the matching ToyTale file | 2,652 (**10.5%**) |
 | Files carried over (70% or more of lines unchanged) | 18 |
-| Files adapted (30 to 70% unchanged) | 41 |
-| Files rewritten (under 30% unchanged, but with a ToyTale ancestor) | 56 |
-| Files with no ToyTale counterpart | 238 |
-| ToyTale's plumbing (hooks, lib, store, ui, shell, types): lines still present at the same path | 1,433 of 4,967 (29%); 34 of 75 files keep 30% or more |
+| Files adapted (30 to 70% unchanged) | 40 |
+| Files rewritten (under 30% unchanged, but with a ToyTale ancestor) | 57 |
+| Files with no ToyTale counterpart | 240 |
+| ToyTale's plumbing (hooks, lib, store, ui, shell, types): lines still present at the same path | 1,414 of 4,967 (28%); 34 of 75 files keep 30% or more |
 
 By area, the share of BADDIE's lines that are verbatim from ToyTale:
 
@@ -52,7 +52,7 @@ By area, the share of BADDIE's lines that are verbatim from ToyTale:
 | `server` | 58 | 5,911 | 25 | 0% |
 | `components/three`, `unbox`, `brand` | 15 | 1,910 | 6 | 0% |
 
-**Reading it honestly.** The reusable plumbing (hooks, stores, UI primitives, the shell) is 48 to 70% verbatim, which is the "suitable code" the brief meant. The overall figure is far below the 60 to 70% target, and it fell from 25% to 10.7% when the real backend was added, because that work has no ToyTale counterpart at all: the codebase grew by about 12,000 lines (13,141 to 25,062), almost all of it the `server` layer (data model, adapters, auth, services), the admin panel, real accounts and orders, and the dynamic catalogue. The look was also to be new, so every visual component was restyled, which changes most lines, and the 3D bottles, box and unboxing are new. About a third of BADDIE's files (115 of 353) have a ToyTale ancestor. Before the server layer was added, the storefront alone measured 25% (3,310 of 13,141 lines).
+**Reading it honestly.** The reusable plumbing (hooks, stores, UI primitives, the shell) is 48 to 70% verbatim, which is the "suitable code" the brief meant. The overall figure is far below the 60 to 70% target, and it fell from 25% to 10.5% when the real backend was added, because that work has no ToyTale counterpart at all: the codebase grew by about 12,000 lines (13,141 to 25,211), almost all of it the `server` layer (data model, adapters, auth, services), the admin panel, real accounts and orders, and the dynamic catalogue. The look was also to be new, so every visual component was restyled, which changes most lines, and the 3D bottles, box and unboxing are new. About a third of BADDIE's files (115 of 355) have a ToyTale ancestor. Before the server layer was added, the storefront alone measured 25% (3,310 of 13,141 lines).
 
 ## 3. Application structure
 
@@ -153,6 +153,8 @@ What an adapter must guarantee:
 2. **Unique fields** in `UNIQUE_FIELDS` are enforced on `insert`, `update` and `upsert`, by rejecting with `UniqueViolation`.
 3. **Reads return copies**, and `find` supports equality, `in`, `ne` and range (`gt`, `gte`, `lt`, `lte`) filters on top-level fields, sorting (several keys) and paging.
 4. **`increment`** adds to a named counter, creating it at 0, and returns the new value, atomically.
+
+**Which database.** PostgreSQL is the best fit for this shop, hosted (Neon, Supabase and Vercel Postgres all work). The data is relational (orders point at customers, products and coupons), and the rules that matter most are what SQL does well: placing an order has to take stock, use up a coupon and take the next order number together or not at all (a transaction); emails, slugs, coupon codes and order numbers must be unique (unique indexes); and order numbers need an atomic counter (a sequence). Sessions, rate limits, the audit log and the outbox are plain tables. MongoDB can do all of it, but it needs a replica set for transactions and brings no benefit here, because nothing in the shop is unstructured. SQLite (or Turso) is fine for one small shop on one server, but a hosted Postgres is the safer default if the shop grows or runs on a serverless host. No real database is connected yet: the shop runs on the JSON-file adapter until one is.
 
 To add one (for example Postgres or MongoDB):
 
@@ -257,10 +259,22 @@ Layout gotchas learnt the hard way:
 What was run, against a production build (`npm run build`, `next start`) in headless Chrome:
 
 * `npm run typecheck` clean; `npm run lint` exits 0 with no errors and 25 warnings (section 12); `npm run build` passes with no warnings.
-* `npm test`: the unit tests (pricing, coupons, checkout and order placement, cancellation and stock, the storage contract against the memory and file adapters, sessions, passwords, lockouts, customer accounts, staff invitation and reset flows, every admin service, form parsing) all pass against the in-memory database with a controllable clock.
-* `scripts/e2e-flow.py`: 53 of 53 checks (add to bag through to cancelling an order, accounts and email verification, addresses, wishlist, all static pages, 404, contact form).
-* `scripts/e2e-admin.py`: 127 of 127 checks. Sign-in and the session cookie, inviting staff and the role limits, switching staff on and off, creating a product with a picture and putting it on sale, sale prices, stock adjustments, collections and categories, the whole order lifecycle (confirm, tracking, notes, delivered, paid, printing, bank-transfer order with a coupon, cancel with restock), coupons end to end, customers, messages and newsletter export, FAQ, testimonials and policy page edits, settings (announcement bar, tagline, delivery fee, pausing orders), archive and delete rules, the audit log and outbox, and that signing out kills the session on the server.
-* `scripts/e2e-security.py`: 95 of 95 checks. Every admin route and download refuses a signed-out visitor, and support staff are refused what only managers and owners may do; sign-in and upload requests that come from another website (or with an opaque origin) are refused and create no session; a shopper's token opens nothing in the admin and the reverse; path traversal against `/media` and direct requests for `.env`, the data file, source and git files all fail; fake, oversized and non-form uploads are refused; markup in names, messages and FAQ text is shown as text and never runs, and `javascript:` links are refused; five wrong passwords lock a staff or shopper account (and only that account) even for the right password; response headers (no caching of the sign-in page, no framing, no sniffing, no `X-Powered-By`, camera and microphone off); the public catalogue carries no bank details; error answers carry no stack trace; and a copy of an old session cookie is dead after sign-out.
+* `npm test`: 673 unit tests in 24 files (pricing, coupons, checkout rules and order numbers, order placement, cancellation and stock, cash on delivery, the storage contract against the memory, file and Cloudinary adapters, sessions, passwords, lockouts, customer accounts, staff invitation and reset flows, every admin service, form parsing) all pass against the in-memory database with a controllable clock.
+* `scripts/e2e-flow.py`: a shopper's whole journey (add to bag, cash-on-delivery checkout, tracking, accounts and email verification, addresses, wishlist, discount codes, password reset, cancelling an order, all static pages, 404, contact form).
+* `scripts/e2e-search.py`: the search box (every popular-search chip, a scent-note suggestion, a fragrance suggestion, a search that finds nothing, the `/` and Escape keys) and the footer newsletter form.
+* `scripts/e2e-admin.py`: every admin screen and workflow. Sign-in and the session cookie, inviting staff and the role limits, switching staff on and off, creating a product with a picture and putting it on sale, sale prices, stock adjustments, collections and categories, the whole order lifecycle (confirm, tracking, notes, delivered, paid, printing, an order with a coupon, cancel with restock), coupons end to end, customers, messages and newsletter export, FAQ, testimonials and policy page edits, settings (announcement bar, tagline, delivery fee, pausing orders), archive and delete rules, the audit log and outbox, and that signing out kills the session on the server.
+* `scripts/e2e-security.py`: every admin route and download refuses a signed-out visitor, and support staff are refused what only managers and owners may do; sign-in and upload requests that come from another website (or with an opaque origin) are refused and create no session; a shopper's token opens nothing in the admin and the reverse; path traversal against `/media` and direct requests for `.env`, the data file, source and git files all fail; fake, oversized and non-form uploads are refused; markup in names, messages and FAQ text is shown as text and never runs, and `javascript:` links are refused; five wrong passwords lock a staff or shopper account (and only that account) even for the right password; response headers (no caching of the sign-in page, no framing, no sniffing, no `X-Powered-By`, camera and microphone off); the public catalogue carries no bank details; error answers carry no stack trace; and a copy of an old session cookie is dead after sign-out.
+* `scripts/e2e-cloudinary.py`: pictures on Cloudinary. Without a real account it checks that the panel works and that a failed upload is reported in plain words and records nothing; the live mode (`CLOUDINARY_LIVE=1`) has not been run.
+
+**When the browser suites last ran.** All three main suites passed in full before the last round of changes (cash on delivery as the only way to pay, the search fixes, Cloudinary storage): 53, 127 and 95 checks. After that round, on a fresh production build and an empty data folder, the parts that touch the changed code were run again and passed:
+
+* `e2e-flow.py`: the journey from the first cash-on-delivery checkout to the password reset (44 checks), then the static pages and the contact form (11).
+* `e2e-search.py`: 15 of 15.
+* `e2e-admin.py`: sign-in, creating a product with a picture on local storage, the order lifecycle with cash on delivery, and the settings (64 checks).
+* `e2e-security.py`: the closed admin panel, the `/media` route, the headers, cross-site requests, the upload roles and the account lockouts (78 checks).
+* `e2e-cloudinary.py` without an account: 6 of 6.
+
+Not run again after those changes: the other admin checks (staff, collections, coupons, customers, messages, editable content, archive and delete rules, audit log, sign-out) and the security checks on sessions, text escaping and sign-out. Their last full run was before the changes, and the unit tests cover the services that changed.
 * A horizontal-overflow sweep of every storefront route and every admin screen at 390 px (phone) and 768 px (tablet): none. Visual review of the admin dashboard, orders, order page, products, add product, inventory, settings and audit log on desktop, and of the dashboard, orders and order page on a phone.
 * The development server prints Next's image advisory ("detected as the LCP, add loading=eager") for a few product images; it does not appear in production builds.
 

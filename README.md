@@ -116,10 +116,11 @@ npm run build && npm start                 # or leave `npm run dev` running
 python3 scripts/e2e-flow.py     http://localhost:3000    # a shopper's whole journey
 python3 scripts/e2e-admin.py    http://localhost:3000    # every admin screen and workflow
 python3 scripts/e2e-security.py http://localhost:3000    # access control, forged requests, lockouts
+python3 scripts/e2e-search.py   http://localhost:3000    # the search box and the newsletter form
 python3 scripts/e2e-cloudinary.py http://localhost:3200  # pictures on Cloudinary (needs a server started for it, see the script)
 ```
 
-The three Python scripts drive a real Chrome (Python Playwright) against a running server, and need a throw-away data folder, so start that server with `BADDIE_DATA_DIR` pointing at an empty temporary directory and the same `ADMIN_*` variables the script expects. The exact commands are in [docs/ADMIN.md, section 6](docs/ADMIN.md#6-running-the-tests). Each prints PASS/FAIL per step and exits non-zero on any failure.
+The Python scripts drive a real Chrome (Python Playwright) against a running server, and need a throw-away data folder, so start that server with `BADDIE_DATA_DIR` pointing at an empty temporary directory and the same `ADMIN_*` variables the script expects. The exact commands are in [docs/ADMIN.md, section 6](docs/ADMIN.md#6-running-the-tests). Each prints PASS/FAIL per step and exits non-zero on any failure.
 
 ## What is real and what is sample
 
