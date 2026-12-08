@@ -76,7 +76,7 @@ Team, then Invite someone: name, email and a role. The person gets an email with
 
 **Products.** New products start as drafts and stay hidden until put on sale ("Hide" and "Publish" are one click in the list). Each has a name, optional web address, tagline, kind, line, gender, concentration, SKU, price and optional sale price, sizes with their own stock, notes (top, heart, base), colours for the bottle, badges, pictures (upload, reorder, alt text) and, for sets, what is inside. Archived products disappear from the shop but keep their order history; a product with orders cannot be deleted, only archived.
 
-**Pictures** (owners and managers) is the library of everything uploaded: a thumbnail, the size in pixels and bytes, where each picture is used, and a Delete button that is offered only for a picture no product uses. Uploads go where `STORAGE_DRIVER` says: this server's disk while developing, or Cloudinary (see ARCHITECTURE.md section 6.2). If the storage service cannot be reached, the panel says the picture could not be saved or removed right now and changes nothing, so try again in a moment.
+**Pictures** (owners and managers) is the library of every picture the shop uses, the starting ones the import stored as well as the ones you upload: a thumbnail, the size in pixels and bytes, where each picture is used (a product, or Site photos), and a Delete button that is offered only for a picture nothing uses. Uploads go where `STORAGE_DRIVER` says: this server's disk while developing, or Cloudinary (see ARCHITECTURE.md section 6.2). If the storage service cannot be reached, the panel says the picture could not be saved or removed right now and changes nothing, so try again in a moment.
 
 **Inventory** shows stock size by size and flags anything at or below the low-stock level (5 to begin with, changed under Settings). Each size has its own form: add, remove or set a count, with a reason (new stock arrived, returned by a customer, damaged or lost, count correction) recorded in the stock history. A reason has to match the change, so "new stock arrived" cannot be used to take stock away.
 
@@ -100,6 +100,7 @@ Team, then Invite someone: name, email and a role. The person gets an email with
 * **Taking orders**: a switch to pause checkout, with your own message.
 * **Returns and stock**: the return window in days and the low-stock level.
 * **Home page**: the hero fragrance and the featured picks.
+* **Site photos**: the five photographs around the shop (the home collage and manifesto, the story page, the unboxing). Upload a new one or choose from the pictures already in the library, and give each a short description for screen readers. A place you empty is simply left out of the page, and nothing is drawn in its place. Only pictures kept in the shop's own storage are accepted.
 * **Social links**: Instagram, TikTok and YouTube (`https://` addresses only; empty ones are hidden).
 
 **Audit log** (owner only) records who changed what, and every sign-in and failed attempt, newest first, with a search and filters. Entries cannot be edited or removed from the panel.
@@ -133,23 +134,27 @@ TEST_DB=postgres TEST_DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/pos
 TEST_DB=jsonb-order npm test
 ```
 
-The browser suites drive a real Chrome through the whole shop and the whole panel. They need a running server (production build recommended) and Python Playwright (`pip install playwright`; they use the installed Google Chrome):
+The import has its own tests, part of `npm test`: `tests/migration/` (the picture files against what the records claim, a full import into local and into pretend-Cloudinary storage, the second run changing nothing, a failed upload writing nothing, concurrent imports, repairing an older shop, the environment check, the `npm run migrate` command run as a separate process, and a guard that no static data or picture comes back into `src/`) and `tests/server/site-photos.test.ts`.
+
+The browser suites drive a real Chrome through the whole shop and the whole panel. They need a running server (production build recommended) and Python Playwright (`pip install playwright`; they use the installed Google Chrome). The shop has no data of its own, so fill the throw-away data directory with the import first:
 
 ```bash
+export BADDIE_DATA_DIR=/tmp/baddie-e2e ADMIN_EMAIL=owner@baddie.test ADMIN_NAME="Test Owner" \
+  ADMIN_PASSWORD="correct horse battery staple" COOKIE_SECURE=0 AUTH_SECRET="$(openssl rand -base64 48)"
+npm run migrate        # the starting shop and its pictures, into that directory
 npm run build
-BADDIE_DATA_DIR=/tmp/baddie-e2e ADMIN_EMAIL=owner@baddie.test ADMIN_NAME="Test Owner" \
-  ADMIN_PASSWORD="correct horse battery staple" COOKIE_SECURE=0 AUTH_SECRET="$(openssl rand -base64 48)" \
-  npx next start -p 3100 &
+npx next start -p 3100 &
 
 export E2E_DATA_DIR=/tmp/baddie-e2e
 python3 scripts/e2e-flow.py     http://localhost:3100    # a shopper's whole journey
 python3 scripts/e2e-admin.py    http://localhost:3100    # every admin screen and workflow
 python3 scripts/e2e-security.py http://localhost:3100    # access control, forged requests, lockouts
 python3 scripts/e2e-search.py   http://localhost:3100    # the search box and the newsletter form
+python3 scripts/e2e-images.py   http://localhost:3100    # every picture loads from the storage; the Site photos editor
 ```
 
 Use a throw-away data directory (as above), never your real one: the suites create products, orders, staff and coupons, and read the outbox file to follow emailed links. Each prints PASS/FAIL per step and exits non-zero on any failure.
 
-The suites above also work against a shop on PostgreSQL: start the server with `DB_DRIVER=postgres`, a `DATABASE_URL` and a throw-away `DATABASE_SCHEMA` instead of `BADDIE_DATA_DIR`, and leave `E2E_DATA_DIR` unset (the scripts then read the emailed links from the admin panel's Email outbox page). `scripts/e2e-postgres.py` is a short check made for that setup: the first-start data, a cash-on-delivery order, the owner handling it, a settings change, and (run again with `--after-restart` once the server has been restarted) that everything survived. Its header has the exact commands.
+The suites above also work against a shop on PostgreSQL: start the server with `DB_DRIVER=postgres`, a `DATABASE_URL` and a throw-away `DATABASE_SCHEMA` instead of `BADDIE_DATA_DIR`, and leave `E2E_DATA_DIR` unset (the scripts then read the emailed links from the admin panel's Email outbox page). Run `npm run migrate` against that schema first. `scripts/e2e-postgres.py` is a short check made for that setup: the imported data, a cash-on-delivery order, the owner handling it, a settings change, and (run again with `--after-restart` once the server has been restarted) that everything survived. Its header has the exact commands.
 
 One more script, `scripts/e2e-cloudinary.py`, checks pictures on Cloudinary. It needs its own server, started and built with `STORAGE_DRIVER=cloudinary` and a `CLOUDINARY_URL` (the header of the script has the exact commands). With a made-up URL it checks that the panel works and that a failed upload is reported in plain words and records nothing; with your real one and `CLOUDINARY_LIVE=1` it uploads a small picture, checks that Cloudinary serves it, deletes it and checks that it is gone.
