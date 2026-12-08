@@ -15,6 +15,9 @@ import time
 ADMIN_EMAIL = os.environ.get("E2E_ADMIN_EMAIL", "owner@baddie.test")
 ADMIN_PASSWORD = os.environ.get("E2E_ADMIN_PASSWORD", "correct horse battery staple")
 CHROME_ARGS = ["--use-angle=swiftshader", "--use-gl=angle", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-dev-shm-usage", "--no-sandbox"]
+if os.environ.get("E2E_PRETEND_CDN"):
+    # a rehearsal against a pretend Cloudinary on this machine (its certificate is self-signed, and no proxy may be used)
+    CHROME_ARGS += ["--ignore-certificate-errors", "--no-proxy-server"]
 
 
 class Report:

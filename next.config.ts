@@ -13,8 +13,6 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
-const longCache = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
-
 /**
  * The admin panel is personal, live and never meant to be framed, indexed or kept in a shared cache. (The shopper pages
  * that show one person's data, such as the account and order tracking, are rendered per request, which Next sends as
@@ -61,9 +59,6 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/admin/:path*", headers: privateHeaders },
       { source: "/admin", headers: privateHeaders },
-      // Photos and product renders keep their filenames, so revalidate in the background instead of marking them immutable.
-      { source: "/images/:path*", headers: longCache },
-      { source: "/products/:path*", headers: longCache },
     ];
   },
   turbopack: {

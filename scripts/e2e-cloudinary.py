@@ -99,7 +99,8 @@ with sync_playwright() as p:
         ok("a picture uploads to Cloudinary", uploaded, body_text()[:200].replace("\n", " "))
         page.wait_for_timeout(2500)
         tiles = page.locator("li.adm-media-tile")
-        ok("it is listed", tiles.count() == start + 1, f"{tiles.count()} tiles")
+        # the list is newest first and a page holds 24 pictures, so a full first page stays at 24
+        ok("it is listed", tiles.count() == min(start + 1, 24), f"{tiles.count()} tiles, {start} before")
         tile = tiles.first
         address = tile.locator(".mono").first.inner_text()
         ok("its address is on Cloudinary's CDN", re.match(r"^https://res\.cloudinary\.com/[^/]+/image/upload/[^/]+/\d{4}/\d{2}/[0-9a-f]{18}\.png$", address.strip()) is not None, address)

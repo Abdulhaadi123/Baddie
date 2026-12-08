@@ -6,8 +6,10 @@
     "node": "22.x"
   },
   "scripts": {
+    "predev": "tsx --conditions react-server scripts/migrate.ts --auto",
     "dev": "next dev",
-    "build": "next build",
+    "build": "tsx --conditions react-server scripts/migrate.ts --on-build && next build",
+    "vercel-build": "tsx --conditions react-server scripts/migrate.ts --on-build && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -17,7 +19,8 @@
     "admin:reset": "tsx --conditions react-server scripts/admin.ts reset",
     "admin:list": "tsx --conditions react-server scripts/admin.ts list",
     "db:check": "tsx --conditions react-server scripts/db-check.ts",
-    "storage:check": "tsx --conditions react-server scripts/storage-check.ts"
+    "storage:check": "tsx --conditions react-server scripts/storage-check.ts",
+    "migrate": "tsx --conditions react-server scripts/migrate.ts"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
@@ -53,5 +56,5 @@
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
-  "description": "BADDIE — premium 3D perfume e-commerce experience"
+  "description": "BADDIE \u2014 premium 3D perfume e-commerce experience"
 }

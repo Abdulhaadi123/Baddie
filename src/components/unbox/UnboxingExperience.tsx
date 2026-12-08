@@ -11,7 +11,7 @@ import { LazyScene } from "@/components/three/LazyScene";
 import { STAGES, ZOOM_MAX, makeAnim, type UnboxAnim } from "@/components/three/unbox-state";
 import type { ProductSummary } from "@/data/catalog";
 import { useCatalog } from "@/components/catalog/CatalogProvider";
-import { PHOTOS } from "@/data/photos";
+import type { SitePhoto } from "@/lib/store-settings";
 import { useInView } from "@/hooks/useInView";
 import { useReducedMotion } from "@/hooks/useMediaQuery";
 import { useAddToBag } from "@/lib/commerce/useAddToBag";
@@ -496,7 +496,8 @@ function PickRail({ choices, value, onPick }: { choices: ProductSummary[]; value
  * one per scene, then the bottle.
  */
 function Poster({ stage, product }: { stage: number; product: ProductSummary }) {
-  const shots = [PHOTOS.boxInHands, PHOTOS.boxesWide, PHOTOS.vialInHands];
+  const { settings } = useCatalog();
+  const shots = [settings.photos.boxInHands, settings.photos.boxesWide, settings.photos.vialInHands].filter((p): p is SitePhoto => !!p);
   const shown = Math.min(stage, 2);
   return (
     <div className="absolute inset-0">

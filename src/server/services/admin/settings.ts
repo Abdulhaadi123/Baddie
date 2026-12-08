@@ -1,6 +1,6 @@
 import "server-only";
 import { sameValue } from "@/lib/same-value";
-import { DEFAULT_SETTINGS, type StoreSettings } from "@/lib/store-settings";
+import { DEFAULT_SETTINGS, PHOTO_SLOTS, type StoreSettings } from "@/lib/store-settings";
 import { isEmail } from "@/lib/validation";
 import { isInternalHref } from "@/lib/markdown";
 import type { Ctx } from "../../context";
@@ -8,6 +8,7 @@ import type { SettingsRecord } from "../../db/schema";
 import type { Reader } from "../../db/types";
 import { writeAudit, type Actor } from "../audit";
 import { loadSettings } from "../catalog";
+import { isShopPicture } from "./catalog";
 import { unknownPlaceholders } from "./content";
 import type { Result } from "../staff";
 
@@ -55,6 +56,12 @@ export function problemWithSettings(s: StoreSettings, products: { id: string; st
   if (s.announcement.href && !isInternalHref(s.announcement.href) && !/^https:\/\/\S+$/i.test(s.announcement.href)) return bad("The announcement link must start with / or https://", "announcement");
   if (s.ordersClosedMessage.length > 200) return bad("Keep the closed-shop message under 200 characters.", "ordersClosedMessage");
   if (Object.values(s.socials).some((v) => !httpsOrEmpty(v) || v.length > 200)) return bad("Social links must start with https://", "socials");
+  for (const [slot, p] of Object.entries(s.photos ?? {})) {
+    if (!(PHOTO_SLOTS as readonly string[]).includes(slot)) return bad(`“${slot}” is not a place a photo can go.`, "photos");
+    if (!p || typeof p.src !== "string" || p.src.length === 0 || p.src.length > 400) return bad("A site photo has no picture address.", "photos");
+    if (typeof p.alt !== "string" || p.alt.length > 200) return bad("A photo description can be up to 200 characters.", "photos");
+    if (!isInt(p.w) || !isInt(p.h) || p.w < 1 || p.h < 1 || p.w > 20_000 || p.h > 20_000) return bad("A site photo needs its width and height.", "photos");
+  }
 
   const live = new Set(products.filter((p) => p.status === "active").map((p) => p.id));
   if (!live.has(s.heroProductId)) return bad("The hero fragrance must be a product that is on sale.", "heroProductId");
@@ -74,6 +81,8 @@ export async function updateSettings(ctx: Ctx, actor: Actor, patch: Partial<Omit
     const next: SettingsRecord = { ...current, ...patch, currency: "PKR", updatedAt: now.toISOString(), id: "store" };
     const problem = problemWithSettings(next, await tx.find("products"));
     if (problem) return fail(problem.error, problem.field);
+    // a photo has to be a picture the shop stores itself (an upload), never an address typed in from elsewhere
+    if (patch.photos && Object.values(patch.photos).some((p) => !isShopPicture(p.src, ctx.storage))) return fail("Site photos have to be pictures uploaded here.", "photos");
     const changed = (Object.keys(patch) as (keyof StoreSettings)[]).filter((k) => !sameValue(current[k], next[k]));
     if (!changed.length) return { ok: true, settings: current };
     const settings = await tx.upsert("settings", next);

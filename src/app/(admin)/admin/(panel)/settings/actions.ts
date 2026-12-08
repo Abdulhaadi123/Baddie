@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import * as z from "zod";
 import { normalizeWhatsapp } from "@/lib/phone";
-import type { StoreSettings } from "@/lib/store-settings";
+import { PHOTO_SLOTS, type PhotoSlot, type StoreSettings } from "@/lib/store-settings";
 import { updateSettings } from "@/server/services/admin/settings";
 import { adminAction } from "@/server/web/action";
 import { flag, jsonField, listField, many, outcome, parse, readForm, text, whole } from "@/server/web/form";
@@ -141,6 +141,26 @@ export const saveHomeAction = adminAction("settings:write", async (call, formDat
   const p = parse(z.object({ heroProductId: text("the hero fragrance", { min: 1, max: 60 }), homeFeaturedIds: many(z.string().trim().min(1).max(60)) }), form);
   if (!p.ok) return p.state;
   return save(call, form, { heroProductId: p.data.heroProductId, homeFeaturedIds: [...new Set(p.data.homeFeaturedIds)] });
+});
+
+/* ------------------------------------------------------------------------------------------------ site photos */
+
+const sitePhoto = z.object({
+  src: z.string().trim().min(1).max(400),
+  alt: z.string().trim().max(200, "A photo description can be up to 200 characters."),
+  w: z.number().int().min(1).max(20_000),
+  h: z.number().int().min(1).max(20_000),
+});
+
+/** One picture picker per place (see PHOTO_SLOTS). A picker left empty means "no photo there": that place is left out of the page. */
+export const savePhotosAction = adminAction("settings:write", async (call, formData) => {
+  const form = readForm(formData);
+  const shape = Object.fromEntries(PHOTO_SLOTS.map((slot) => [slot, jsonField("photo", sitePhoto.nullable(), null)]));
+  const p = parse(z.object(shape), form);
+  if (!p.ok) return p.state;
+  const picked = p.data as Record<PhotoSlot, z.infer<typeof sitePhoto> | null>;
+  const photos = Object.fromEntries(PHOTO_SLOTS.flatMap((slot) => (picked[slot] ? [[slot, picked[slot]]] : [])));
+  return save(call, form, { photos });
 });
 
 export const saveSocialsAction = adminAction("settings:write", async (call, formData) => {

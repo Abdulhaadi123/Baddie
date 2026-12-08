@@ -36,7 +36,8 @@ export async function loadSettings(db: Reader): Promise<SettingsRecord> {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { bank, ...merged } = { ...DEFAULT_SETTINGS, ...stored, id: "store" as const } as SettingsRecord & { bank?: unknown };
   const known = merged.payment.filter((p) => DEFAULT_SETTINGS.payment.some((d) => d.id === p.id)).map((p) => ({ ...p, enabled: true }));
-  return { ...merged, payment: known.length ? known : DEFAULT_SETTINGS.payment };
+  // settings saved before site photos existed carry no `photos` at all: that reads as "none chosen yet"
+  return { ...merged, photos: merged.photos ?? {}, payment: known.length ? known : DEFAULT_SETTINGS.payment };
 }
 
 export async function loadCatalog(db: Reader): Promise<Catalog> {

@@ -1,4 +1,4 @@
-import type { FaqRecord, PageRecord, TestimonialRecord } from "../db/schema";
+import type { FaqRecord, PageRecord, TestimonialRecord } from "@/server/db/schema";
 
 const SEEDED_AT = "2026-12-01T00:00:00.000Z";
 const UPDATED_LABEL = "7 December 2026";

@@ -8,7 +8,6 @@ import { PostgresDatabase } from "./db/postgres";
 import { readPostgresSettings } from "./db/postgres-config";
 import { createPgPool } from "./db/postgres-pool";
 import { createMailer, type Mailer } from "./mail";
-import { seedDatabase } from "./seed";
 import { createStorage, type MediaStorage } from "./storage";
 import { getSiteUrl } from "@/lib/site";
 
@@ -39,7 +38,11 @@ function createDatabase(driver: string, dataDir: string): Database {
 
 const g = globalThis as unknown as { __baddieCtx?: Promise<Ctx> };
 
-/** The shared context for this server process. Created once; seeds an empty database and creates the first owner. */
+/**
+ * The shared context for this server process. Created once; creates the first owner when ADMIN_EMAIL and ADMIN_PASSWORD
+ * are set and no staff exist. It does NOT fill an empty database: the shop's data comes from the database and its pictures
+ * from the picture storage, and a new database gets its starting content from `npm run migrate` (see migration/import.ts).
+ */
 export function getContext(): Promise<Ctx> {
   g.__baddieCtx ??= build().catch((error) => {
     // do not cache a failure: fixing the cause (a bad env var, a corrupt file) should work without a restart
@@ -54,7 +57,6 @@ async function build(): Promise<Ctx> {
   const db = createDatabase(cfg.dbDriver, cfg.dataDir);
   const now = () => new Date();
   const ctx: Ctx = { db, mailer: createMailer(cfg.mailDriver, db, now), storage: createStorage(cfg.storageDriver, cfg.dataDir), now, siteUrl: getSiteUrl() };
-  await seedDatabase(db, { whatsappNumber: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "" });
   const { bootstrapOwnerFromEnv } = await import("./services/staff");
   await bootstrapOwnerFromEnv(ctx);
   return ctx;

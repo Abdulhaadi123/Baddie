@@ -273,6 +273,9 @@ with sync_playwright() as p:
     except Exception:
         pass
     ok("a picture uploads and previews", admin.locator("img.adm-media-img").count() > 0)
+    # where the uploaded picture lives (the preview is drawn through /_next/image?url=<its address>)
+    preview_src = admin.locator("img.adm-media-img").first.get_attribute("src") if admin.locator("img.adm-media-img").count() else ""
+    uploaded_ref = (re.search(r"url=([^&]+)", preview_src or "") or [None, ""])[1]
     click(admin, "Add product", 2500)
     ok("a new product opens on its own page after saving", "notice=created" in admin.url and "/admin/products/" in admin.url, admin.url)
     product_id = last_segment(admin.url)
@@ -283,8 +286,9 @@ with sync_playwright() as p:
     click(admin, "Save changes", 2000)
     r = go_shop(f"/product/{SLUG}", 1800)
     ok("putting it on sale makes the page appear at once", r.status == 200 and shop.get_by_role("heading", level=1).first.inner_text().strip().lower() == PRODUCT.lower(), str(r.status))
-    img = shop.locator("img[src*='media%2F'], img[src*='/media/']")
-    ok("the uploaded picture is on the product page and really loads", img.count() > 0 and img.first.evaluate("e => e.complete && e.naturalWidth > 0"))
+    # every picture of the shop is served from the storage now, so look for this product's own upload, not for any /media/ picture
+    img = shop.locator(f"img[src*='{uploaded_ref}']") if uploaded_ref else shop.locator("img[data-no-such-picture]")
+    ok("the uploaded picture is on the product page and really loads", img.count() > 0 and any(img.nth(i).evaluate("e => e.complete && e.naturalWidth > 0") for i in range(img.count())), uploaded_ref)
     go_shop(f"/shop?q={PRODUCT}", 2500)
     ok("it is listed in the shop", shop.get_by_text(PRODUCT, exact=False).count() > 0)
 

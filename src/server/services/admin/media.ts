@@ -70,8 +70,10 @@ export async function listMedia(db: Reader, query: { page?: number; perPage?: nu
 
 /** Where a picture is used, so a deletion never breaks a page. */
 export async function mediaUsage(db: Reader, media: Pick<MediaRecord, "url">): Promise<string[]> {
-  const products = await db.find("products");
-  return products.filter((p) => p.image?.src === media.url || p.gallery.some((g) => g.src === media.url)).map((p) => p.name);
+  const [products, settings] = await Promise.all([db.find("products"), db.get("settings", "store")]);
+  const used = products.filter((p) => p.image?.src === media.url || p.gallery.some((g) => g.src === media.url)).map((p) => p.name);
+  if (Object.values(settings?.photos ?? {}).some((p) => p.src === media.url)) used.push("Site photos");
+  return used;
 }
 
 export async function deleteMedia(ctx: Ctx, actor: Actor, id: string): Promise<Result> {

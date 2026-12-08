@@ -1,4 +1,4 @@
-import type { CouponRecord } from "../db/schema";
+import type { CouponRecord } from "@/server/db/schema";
 
 const SEEDED_AT = "2026-12-01T00:00:00.000Z";
 

@@ -21,7 +21,7 @@ export default async function MediaPage({ searchParams }: { searchParams: Search
 
   return (
     <>
-      <PageHead title="Pictures" sub="Photos you have uploaded for products. Pick them again from any product’s picture field. PNG, JPEG, WebP or GIF, up to 5 MB each." actions={<Uploader />} />
+      <PageHead title="Pictures" sub="Every picture the shop uses, for products and for the photographs around the site. Pick them again from a product’s picture field or from Settings, Site photos. PNG, JPEG, WebP or GIF, up to 5 MB each." actions={<Uploader />} />
       <Card flush>
         {rows.length === 0 ? (
           <Empty title="No pictures yet">Upload your first product photo with the button above.</Empty>

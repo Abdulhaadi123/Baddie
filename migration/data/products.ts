@@ -1,4 +1,4 @@
-import { PHOTOS } from "@/data/photos";
+import { STARTER_PHOTOS, photoKey, type StarterPhoto } from "./photos";
 import type { ProductDef } from "./types";
 
 /**
@@ -12,7 +12,7 @@ import type { ProductDef } from "./types";
  * Prices are PKR for the 10 ml roll-on; larger sizes add a delta (see `SIZES` in build.ts).
  */
 
-const photo = (p: (typeof PHOTOS)[keyof typeof PHOTOS]) => ({ src: p.src, alt: p.alt, w: p.w, h: p.h });
+const photo = (p: StarterPhoto) => ({ src: photoKey(p), alt: p.alt, w: p.w, h: p.h });
 
 export const FLAG_DEFS: ProductDef[] = [
   {
@@ -47,7 +47,7 @@ export const FLAG_DEFS: ProductDef[] = [
       "Layer over unscented body lotion for extra hold.",
       "Best from golden hour into the small hours.",
     ],
-    photos: [photo(PHOTOS.boxesTall), photo(PHOTOS.vialInHands), photo(PHOTOS.boxInHands), photo(PHOTOS.vialAtTable), photo(PHOTOS.boxesWide)],
+    photos: [photo(STARTER_PHOTOS.boxesTall), photo(STARTER_PHOTOS.vialInHands), photo(STARTER_PHOTOS.boxInHands), photo(STARTER_PHOTOS.vialAtTable), photo(STARTER_PHOTOS.boxesWide)],
   },
   {
     id: "black-flag",

@@ -100,7 +100,7 @@ function useFieldError(name: string): string | undefined {
 }
 
 /** One picture (the product's main image). */
-export function ImageField({ name, label, hint, initial, library, defaultAlt }: { name: string; label: string; hint?: string; initial: Picture | null; library: LibraryItem[]; defaultAlt: string }) {
+export function ImageField({ name, label, hint, initial, library, defaultAlt, empty = "No picture yet. The shop draws the bottle instead." }: { name: string; label: string; hint?: string; initial: Picture | null; library: LibraryItem[]; defaultAlt: string; /** what the preview says while nothing is chosen */ empty?: string }) {
   const id = useId();
   const [picture, setPicture] = useState<Picture | null>(initial);
   const [items, setItems] = useState(library);
@@ -124,7 +124,7 @@ export function ImageField({ name, label, hint, initial, library, defaultAlt }: 
       <span className="adm-label" id={`${id}-label`}>{label}</span>
       <input type="hidden" name={name} value={picture ? JSON.stringify(picture) : ""} />
       <div className="adm-media" role="group" aria-labelledby={`${id}-label`}>
-        <div className="adm-media-preview">{picture ? <Preview picture={picture} size={180} /> : <span>No picture yet. The shop draws the bottle instead.</span>}</div>
+        <div className="adm-media-preview">{picture ? <Preview picture={picture} size={180} /> : <span>{empty}</span>}</div>
         <div className="stack" style={{ gap: "0.6rem" }}>
           <div className="row" style={{ flexWrap: "wrap" }}>
             <FileButton onFiles={onFiles} busy={busy}>{picture ? "Replace" : "Upload a picture"}</FileButton>

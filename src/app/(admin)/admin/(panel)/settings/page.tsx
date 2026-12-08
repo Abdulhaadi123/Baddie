@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Badge, Notice, PageHead } from "@/components/admin/ui";
 import { requireStaffPage } from "@/server/auth/dal";
+import { listMedia } from "@/server/services/admin/media";
 import { loadSettings } from "@/server/services/catalog";
 import {
-  AnnouncementCard, BrandCard, ContactCard, DeliveryCard, HomeCard, OperationsCard, OrderingCard, PaymentCard, SocialCard,
+  AnnouncementCard, BrandCard, ContactCard, DeliveryCard, HomeCard, OperationsCard, OrderingCard, PaymentCard, PhotosCard, SocialCard,
 } from "./SettingsForms";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -17,12 +18,14 @@ const SECTIONS = [
   ["ordering", "Taking orders"],
   ["operations", "Returns and stock"],
   ["home", "Home page"],
+  ["photos", "Site photos"],
   ["social", "Social"],
 ] as const;
 
 export default async function SettingsPage() {
   const { ctx } = await requireStaffPage("settings:write");
-  const [s, products] = await Promise.all([loadSettings(ctx.db), ctx.db.find("products")]);
+  const [s, products, media] = await Promise.all([loadSettings(ctx.db), ctx.db.find("products"), listMedia(ctx.db, { perPage: 48 })]);
+  const library = media.rows.map((m) => ({ url: m.url, filename: m.filename, width: m.width, height: m.height, alt: m.alt }));
   const pickable = products
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((p) => ({ id: p.id, name: p.name, ...(p.status === "active" ? {} : { note: p.status === "draft" ? "Draft" : "Archived" }) }));
@@ -50,6 +53,7 @@ export default async function SettingsPage() {
       <OrderingCard s={s} />
       <OperationsCard s={s} />
       <HomeCard s={s} products={pickable} />
+      <PhotosCard s={s} library={library} />
       <SocialCard s={s} />
     </>
   );

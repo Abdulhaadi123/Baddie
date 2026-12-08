@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { EMPTY_ADDRESS, type CheckoutPayload } from "@/lib/commerce/checkout";
 import { PAYMENT_STATUSES, initialPaymentStatus, paymentLabel } from "@/lib/commerce/orders";
 import { DEFAULT_SETTINGS, paymentMethodLabel, paymentOptions } from "@/lib/store-settings";
-import { seedFaq, seedPages } from "@/server/seed/content";
+import { seedFaq, seedPages } from "../../migration/data/content";
 import { listOrders, setPaymentStatus } from "@/server/services/admin/orders";
 import { loadDashboard } from "@/server/services/admin/dashboard";
 import type { Actor } from "@/server/services/audit";

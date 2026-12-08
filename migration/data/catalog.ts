@@ -1,8 +1,8 @@
 import { IMAGE_ALT, SIZE_OPTIONS, type SizedLine } from "@/data/catalog/sizes";
 import { slugify } from "@/lib/slug";
-import { DEFAULT_CARE } from "../catalog/views";
-import { deriveSetAttributes } from "../catalog/derive";
-import type { CategoryRecord, CollectionRecord, ProductRecord } from "../db/schema";
+import { DEFAULT_CARE } from "@/server/catalog/views";
+import { deriveSetAttributes } from "@/server/catalog/derive";
+import type { CategoryRecord, CollectionRecord, ProductRecord } from "@/server/db/schema";
 import { CATEGORY_DEFS } from "./categories";
 import { COLLECTION_DEFS } from "./collections";
 import { FLAG_DEFS } from "./products";
@@ -54,7 +54,7 @@ const fragrance = (d: ProductDef, index: number): ProductRecord => {
     accent: d.accent,
     nameColor: d.nameColor ?? null,
     trim: d.trim ?? null,
-    image: { src: `/products/${slug}.png`, alt: `${d.name} ${IMAGE_ALT[d.line]}`, w: 900, h: 1200 },
+    image: { src: `products/${slug}.png`, alt: `${d.name} ${IMAGE_ALT[d.line]}`, w: 900, h: 1200 },
     gallery: d.photos ?? [],
     sku: `BD-${1001 + index}`,
     description: d.desc,
@@ -104,7 +104,7 @@ const set = (d: SetDef, index: number, offset: number, members: Map<string, Prod
     accent: d.accent,
     nameColor: null,
     trim: null,
-    image: { src: `/products/${slug}.png`, alt: `${d.name}: ${d.contains.length} BADDIE fragrances in a matte black carton`, w: 900, h: 1200 },
+    image: { src: `products/${slug}.png`, alt: `${d.name}: ${d.contains.length} BADDIE fragrances in a matte black carton`, w: 900, h: 1200 },
     gallery: [],
     sku: `BD-S${String(index + 1).padStart(2, "0")}`,
     description: d.desc,

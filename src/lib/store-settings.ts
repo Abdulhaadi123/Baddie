@@ -39,6 +39,30 @@ export interface Principle {
   text: string;
 }
 
+/**
+ * The photographs shown around the site, by place: the home page collage, the manifesto, the story page and the
+ * unboxing. They live in the settings (so the owner can replace them in Settings → Site photos) and the pictures
+ * themselves in the picture storage (Cloudinary on the live shop). A place without a photo is simply left out.
+ */
+export const PHOTO_SLOTS = ["boxesWide", "boxInHands", "vialInHands", "vialAtTable", "boxesTall"] as const;
+export type PhotoSlot = (typeof PHOTO_SLOTS)[number];
+
+export interface SitePhoto {
+  src: string;
+  alt: string;
+  w: number;
+  h: number;
+}
+
+/** What each place is, for the admin screen. */
+export const PHOTO_LABELS: Record<PhotoSlot, string> = {
+  boxesWide: "Wide shot of the boxes (home collage, story page, unboxing)",
+  boxInHands: "The box in hands (home collage, unboxing)",
+  vialInHands: "The roll-on in hands (home collage, story page, unboxing)",
+  vialAtTable: "The roll-on at a café table (home collage)",
+  boxesTall: "Tall shot of the boxes (home manifesto, home collage, story page)",
+};
+
 export interface StoreSettings {
   name: string;
   /** the short line under the name: footer, loader, page titles */
@@ -73,6 +97,8 @@ export interface StoreSettings {
   ordersOpen: boolean;
   ordersClosedMessage: string;
   socials: { instagram: string; tiktok: string; youtube: string };
+  /** the site photographs (see PHOTO_SLOTS) */
+  photos: Partial<Record<PhotoSlot, SitePhoto>>;
   updatedAt: string;
 }
 
@@ -120,6 +146,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   ordersOpen: true,
   ordersClosedMessage: "We are not taking new orders right now. Please check back soon.",
   socials: { instagram: "", tiktok: "", youtube: "" },
+  photos: {},
   updatedAt: "2026-12-01T00:00:00.000Z",
 };
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the studio product images in public/products from the 3D vial.
+"""Regenerate the studio product images in migration/images/products from the 3D vial.
 
 Needs: a running dev server with NEXT_PUBLIC_QA=1 (npm run dev), Python Playwright and Google Chrome.
     NEXT_PUBLIC_QA=1 npm run dev -- -p 3100
@@ -7,7 +7,7 @@ Needs: a running dev server with NEXT_PUBLIC_QA=1 (npm run dev), Python Playwrig
 
 Pass slugs to render only those, or nothing to render every product.
 Each product is drawn by /qa/render/<slug> on a flat wash of its own colour (the same colour the shop uses behind
-the picture, so the two melt together) and saved as a 900 x 1200 public/products/<slug>.png.
+the picture, so the two melt together) and saved as a 900 x 1200 migration/images/products/<slug>.png.
 Software WebGL (SwiftShader) is used so it runs on a machine without a GPU.
 """
 import sys, pathlib
@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 
 base = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3100"
 slugs = sys.argv[2:]
-out = pathlib.Path(__file__).resolve().parent.parent / "public" / "products"
+out = pathlib.Path(__file__).resolve().parent.parent / "migration" / "images" / "products"
 out.mkdir(parents=True, exist_ok=True)
 
 with sync_playwright() as p:

@@ -5,7 +5,6 @@ import { PageIntro } from "@/components/shop/PageIntro";
 import { TLink } from "@/components/shell/Transition";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { LINES } from "@/data/catalog";
-import { PHOTOS } from "@/data/photos";
 import { getCatalog, getSettings } from "@/server/web/catalog";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,6 +16,7 @@ const spell = (n: number) => (["Zero", "One", "Two", "Three", "Four", "Five", "S
 
 export default async function AboutPage() {
   const { products, settings } = await getCatalog();
+  const { boxesTall, vialInHands, boxesWide } = settings.photos;
   const stats = [
     { value: products.length, label: "Fragrances and sets" },
     { value: LINES.length, label: "Collections" },
@@ -33,16 +33,20 @@ export default async function AboutPage() {
 
       <section className="section-y-sm" aria-labelledby="story-h">
         <div className="page-container grid items-center gap-12 lg:grid-cols-12 lg:gap-14">
-          <figure className="relative lg:col-span-5">
-            <div className="relative aspect-[2/3] overflow-hidden rounded-[2rem] bg-paper-deep shadow-lift ring-1 ring-fg/5">
-              <Image src={PHOTOS.boxesTall.src} alt={PHOTOS.boxesTall.alt} fill sizes="(min-width: 1024px) 40vw, 92vw" loading="eager" className="object-cover" />
-            </div>
-            <div className="absolute -bottom-6 -right-2 hidden w-[38%] overflow-hidden rounded-[1.5rem] shadow-lift ring-4 ring-bg sm:block lg:-right-8">
-              <div className="relative aspect-[2/3]">
-                <Image src={PHOTOS.vialInHands.src} alt={PHOTOS.vialInHands.alt} fill sizes="22vw" className="object-cover" />
+          {boxesTall && (
+            <figure className="relative lg:col-span-5">
+              <div className="relative aspect-[2/3] overflow-hidden rounded-[2rem] bg-paper-deep shadow-lift ring-1 ring-fg/5">
+                <Image src={boxesTall.src} alt={boxesTall.alt} fill sizes="(min-width: 1024px) 40vw, 92vw" loading="eager" className="object-cover" />
               </div>
-            </div>
-          </figure>
+              {vialInHands && (
+                <div className="absolute -bottom-6 -right-2 hidden w-[38%] overflow-hidden rounded-[1.5rem] shadow-lift ring-4 ring-bg sm:block lg:-right-8">
+                  <div className="relative aspect-[2/3]">
+                    <Image src={vialInHands.src} alt={vialInHands.alt} fill sizes="22vw" className="object-cover" />
+                  </div>
+                </div>
+              )}
+            </figure>
+          )}
           <div className="lg:col-span-6 lg:col-start-7">
             <SectionTitle eyebrow="Our story" id="story-h" title={<>Walk in <em>already knowing</em></>} />
             <div className="mt-8 grid max-w-[54ch] gap-5 text-[1.05rem] leading-[1.8] text-fg/80">
@@ -129,9 +133,11 @@ export default async function AboutPage() {
                 Open the box in 3D <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </TLink>
             </div>
-            <div className="relative aspect-[854/591] overflow-hidden rounded-[1.5rem] shadow-lift ring-1 ring-fg/5">
-              <Image src={PHOTOS.boxesWide.src} alt={PHOTOS.boxesWide.alt} fill sizes="(min-width: 1024px) 45vw, 92vw" className="object-cover" />
-            </div>
+            {boxesWide && (
+              <div className="relative aspect-[854/591] overflow-hidden rounded-[1.5rem] shadow-lift ring-1 ring-fg/5">
+                <Image src={boxesWide.src} alt={boxesWide.alt} fill sizes="(min-width: 1024px) 45vw, 92vw" className="object-cover" />
+              </div>
+            )}
           </div>
         </div>
       </section>

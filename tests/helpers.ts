@@ -1,6 +1,6 @@
 import type { Ctx } from "@/server/context";
 import { MemoryMailer } from "@/server/mail";
-import { seedDatabase } from "@/server/seed";
+import { importStarterShop } from "../migration/import";
 import { MemoryStorage } from "@/server/storage";
 import { databaseForTest } from "./postgres-for-tests";
 
@@ -23,7 +23,7 @@ export async function createTestContext(options: { seed?: boolean; now?: string;
   const mailer = new MemoryMailer();
   const storage = new MemoryStorage();
   const ctx: Ctx = { db, mailer, storage, now: () => new Date(clock.now), siteUrl: "http://shop.test" };
-  if (options.seed) await seedDatabase(db, { now: clock.now });
+  if (options.seed) await importStarterShop({ db, storage }, { now: clock.now, images: "skip" });
   return { ctx, mailer, storage, clock };
 }
 

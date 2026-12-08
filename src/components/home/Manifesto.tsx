@@ -1,6 +1,5 @@
 import Image from "next/image";
 import { SectionTitle } from "@/components/ui/SectionTitle";
-import { PHOTOS } from "@/data/photos";
 import { getSettings } from "@/server/web/catalog";
 import { ScrubText } from "./ScrubText";
 
@@ -9,7 +8,8 @@ import { ScrubText } from "./ScrubText";
  * the matte black cartons stands beside them.
  */
 export async function Manifesto() {
-  const { principles } = await getSettings();
+  const { principles, photos } = await getSettings();
+  const photo = photos.boxesTall;
   return (
     <section id="story" className="theme-bone section-y-sm relative overflow-hidden" aria-labelledby="story-title">
       <div className="page-container">
@@ -32,14 +32,16 @@ export async function Manifesto() {
             </ol>
           </div>
 
-          <div className="lg:col-span-4 lg:col-start-9">
-            <figure className="relative aspect-[2/3] overflow-hidden rounded-[2rem] bg-bone-deep shadow-lift ring-1 ring-fg/5 lg:sticky lg:top-28" data-reveal="clip">
-              <div data-reveal-inner className="absolute inset-0">
-                <Image src={PHOTOS.boxesTall.src} alt={PHOTOS.boxesTall.alt} fill sizes="(min-width: 1024px) 30vw, 90vw" className="object-cover" />
-              </div>
-              <figcaption className="absolute bottom-4 left-4 rounded-full bg-fg px-4 py-2 font-display text-[0.8rem] font-bold text-bg">Red Flag, on the wall</figcaption>
-            </figure>
-          </div>
+          {photo && (
+            <div className="lg:col-span-4 lg:col-start-9">
+              <figure className="relative aspect-[2/3] overflow-hidden rounded-[2rem] bg-bone-deep shadow-lift ring-1 ring-fg/5 lg:sticky lg:top-28" data-reveal="clip">
+                <div data-reveal-inner className="absolute inset-0">
+                  <Image src={photo.src} alt={photo.alt} fill sizes="(min-width: 1024px) 30vw, 90vw" className="object-cover" />
+                </div>
+                <figcaption className="absolute bottom-4 left-4 rounded-full bg-fg px-4 py-2 font-display text-[0.8rem] font-bold text-bg">Red Flag, on the wall</figcaption>
+              </figure>
+            </div>
+          )}
         </div>
       </div>
     </section>

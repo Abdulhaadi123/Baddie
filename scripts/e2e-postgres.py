@@ -2,13 +2,17 @@
 """A short browser check of a shop that keeps its data in PostgreSQL (DB_DRIVER=postgres), for example on Supabase.
 
 It is not a repeat of the other suites. It covers what changes when the shop stores its data in PostgreSQL instead of a file:
-the first start creates the tables and loads the sample fragrances, the owner named in the environment can sign in, a
-cash-on-delivery order is stored and the admin can handle it, a settings change is recorded as exactly what changed (and a
-fresh shop still asks the owner to check the delivery fees), and all of it survives a restart of the server.
+the import (npm run migrate) creates the tables and fills them with the starting shop, the shop shows what the import
+stored, the owner named in the environment can sign in, a cash-on-delivery order is stored and the admin can handle it, a
+settings change is recorded as exactly what changed (and a fresh shop still asks the owner to check the delivery fees), and
+all of it survives a restart of the server.
 
-Use a throw-away schema (DATABASE_SCHEMA), because it creates real records:
-    DB_DRIVER=postgres DATABASE_URL=... DATABASE_SCHEMA=e2e_check ADMIN_EMAIL=owner@baddie.test \
-      ADMIN_PASSWORD='correct horse battery staple' npm run dev
+Use a throw-away schema (DATABASE_SCHEMA), because it creates real records. The shop has no data of its own, so fill the
+schema with the import first (the pictures go to the local uploads folder unless STORAGE_DRIVER says otherwise):
+    export DB_DRIVER=postgres DATABASE_URL=... DATABASE_SCHEMA=e2e_check ADMIN_EMAIL=owner@baddie.test \
+      ADMIN_PASSWORD='correct horse battery staple'
+    npm run migrate
+    npm run dev
     python3 scripts/e2e-postgres.py http://localhost:3000
     # stop the server, start it again with the same settings, then:
     python3 scripts/e2e-postgres.py http://localhost:3000 --after-restart
@@ -71,10 +75,10 @@ with sync_playwright() as p:
         return page.locator("ul.adm-checklist li", has_text="Check the delivery fees")
 
     if not AFTER_RESTART:
-        # ------------------------------------------------------------ 1. the first start filled the database
+        # ------------------------------------------------------------ 1. the import filled the database
         r = go("/shop", 1800)
         cards = page.locator("article[data-product-card]").count()
-        ok("the shop lists the sample fragrances that the first start loaded", r.status == 200 and cards >= 10, f"{cards} cards")
+        ok("the shop lists the sample fragrances that the import stored", r.status == 200 and cards >= 10, f"{cards} cards")
         r = go("/product/red-flag", 2000)
         ok("a product page opens from the database", r.status == 200 and h1().strip().lower() == "red flag", f"{r.status} {h1()!r}")
 

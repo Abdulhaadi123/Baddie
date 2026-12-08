@@ -1,12 +1,11 @@
 import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import { SectionTitle } from "@/components/ui/SectionTitle";
-import { PHOTOS, type Photo } from "@/data/photos";
 import { cn } from "@/lib/cn";
-import { socialLinks } from "@/lib/store-settings";
+import { socialLinks, type SitePhoto } from "@/lib/store-settings";
 import { getCatalogApi } from "@/server/web/catalog";
 
-function Tile({ photo, className, sizes, tag }: { photo: Photo; className?: string; sizes: string; tag: string }) {
+function Tile({ photo, className, sizes, tag }: { photo: SitePhoto; className?: string; sizes: string; tag: string }) {
   return (
     <figure className={cn("group relative overflow-hidden rounded-[1.75rem] bg-surface-2 shadow-paper ring-1 ring-fg/5 sm:rounded-[2rem]", className)} data-reveal="clip">
       <div data-reveal-inner className="absolute inset-0">
@@ -20,7 +19,11 @@ function Tile({ photo, className, sizes, tag }: { photo: Photo; className?: stri
 
 /** The BADDIE look, as a collage of the supplied photography. Follow links appear only once real profile URLs exist. */
 export async function SocialShowcase() {
-  const socials = socialLinks((await getCatalogApi()).settings);
+  const { settings } = await getCatalogApi();
+  const socials = socialLinks(settings);
+  const { boxesWide, boxInHands, vialInHands, vialAtTable, boxesTall } = settings.photos;
+  // a shop without photographs yet leaves the collage out rather than showing empty frames
+  if (![boxesWide, boxInHands, vialInHands, vialAtTable, boxesTall].some(Boolean)) return null;
   return (
     <section className="section-y-sm" aria-labelledby="social-title">
       <div className="page-container">
@@ -46,11 +49,11 @@ export async function SocialShowcase() {
         />
 
         <div className="mt-12 grid grid-cols-12 gap-3 sm:gap-5">
-          <Tile photo={PHOTOS.boxesWide} tag="Golden hour" sizes="(min-width: 1024px) 52vw, 100vw" className="col-span-12 aspect-[854/591] lg:col-span-7" />
-          <Tile photo={PHOTOS.boxInHands} tag="The box" sizes="(min-width: 1024px) 22vw, 50vw" className="col-span-6 aspect-[2/3] lg:col-span-3 lg:-mt-10" />
-          <Tile photo={PHOTOS.vialInHands} tag="The roll-on" sizes="(min-width: 1024px) 20vw, 50vw" className="col-span-6 aspect-[2/3] lg:col-span-2 lg:mt-14" />
-          <Tile photo={PHOTOS.vialAtTable} tag="Café, 4 pm" sizes="(min-width: 1024px) 30vw, 50vw" className="col-span-6 aspect-[2/3] lg:col-span-4 lg:col-start-2 lg:-mt-6" />
-          <Tile photo={PHOTOS.boxesTall} tag="Against the wall" sizes="(min-width: 1024px) 30vw, 50vw" className="col-span-6 aspect-[2/3] lg:col-span-4 lg:col-start-7 lg:mt-12" />
+          {boxesWide && <Tile photo={boxesWide} tag="Golden hour" sizes="(min-width: 1024px) 52vw, 100vw" className="col-span-12 aspect-[854/591] lg:col-span-7" />}
+          {boxInHands && <Tile photo={boxInHands} tag="The box" sizes="(min-width: 1024px) 22vw, 50vw" className="col-span-6 aspect-[2/3] lg:col-span-3 lg:-mt-10" />}
+          {vialInHands && <Tile photo={vialInHands} tag="The roll-on" sizes="(min-width: 1024px) 20vw, 50vw" className="col-span-6 aspect-[2/3] lg:col-span-2 lg:mt-14" />}
+          {vialAtTable && <Tile photo={vialAtTable} tag="Café, 4 pm" sizes="(min-width: 1024px) 30vw, 50vw" className="col-span-6 aspect-[2/3] lg:col-span-4 lg:col-start-2 lg:-mt-6" />}
+          {boxesTall && <Tile photo={boxesTall} tag="Against the wall" sizes="(min-width: 1024px) 30vw, 50vw" className="col-span-6 aspect-[2/3] lg:col-span-4 lg:col-start-7 lg:mt-12" />}
         </div>
       </div>
     </section>

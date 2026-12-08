@@ -63,7 +63,7 @@ function Stage({ spec }: { spec: VialSpec }) {
 }
 
 /**
- * One product, one pose, on a flat wash of its own colour: the source for the studio images in /public/products.
+ * One product, one pose, on a flat wash of its own colour: the source for the studio images in migration/images/products (uploaded to the picture storage by `npm run migrate`).
  * The background is exactly the product's `wash` colour, so the picture melts into its tile on the site. Scripted by
  * scripts/render-products.py (see docs/ARCHITECTURE.md). Not part of the shop.
  */

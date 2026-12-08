@@ -66,12 +66,12 @@ export interface ProductInput {
 const fail = (error: string, field?: string): { ok: false; error: string; field?: string } => ({ ok: false, error, field });
 
 /**
- * A picture must come from somewhere the shop controls: its own folders, an upload served by this site (`/media/...`), or
- * the address the current storage serves uploads from (the Cloudinary folder, say). Any other address is refused, because
- * pages would otherwise load images from whatever site a form named, and next.config only allows the shop's own places.
+ * A picture must come from somewhere the shop controls: an upload served by this site (`/media/...`) or the address the
+ * current storage serves uploads from (the Cloudinary folder, say). The site keeps no pictures of its own in /public: they
+ * all live in the picture storage. Any other address is refused, because pages would otherwise load images from whatever
+ * site a form named, and next.config only allows the shop's own places.
  */
 export function isShopPicture(src: string, storage: Pick<MediaStorage, "publicBase">): boolean {
-  if (/^\/(products|images)\/[A-Za-z0-9/_.-]+$/.test(src) && !src.includes("..")) return true;
   return ["/media/", storage.publicBase].some((base) => src.startsWith(base) && isSafeKey(src.slice(base.length)));
 }
 

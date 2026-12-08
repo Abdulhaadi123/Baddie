@@ -6,10 +6,11 @@ import { SectionsEditor } from "@/components/admin/SectionsEditor";
 import { AdminForm, CheckField, Input, Select, Submit, Textarea } from "@/components/admin/forms";
 import type { PickableProduct } from "@/components/admin/ProductPicker";
 import { Card } from "@/components/admin/ui";
-import type { StoreSettings } from "@/lib/store-settings";
+import { ImageField, type LibraryItem } from "@/components/admin/MediaFields";
+import { PHOTO_LABELS, PHOTO_SLOTS, type StoreSettings } from "@/lib/store-settings";
 import {
   saveAnnouncementAction, saveContactAction, saveDeliveryAction, saveHomeAction, saveOperationsAction,
-  saveOrderingAction, savePaymentAction, savePrinciplesAction, saveSocialsAction,
+  saveOrderingAction, savePaymentAction, savePhotosAction, savePrinciplesAction, saveSocialsAction,
 } from "./actions";
 
 /**
@@ -194,6 +195,22 @@ export function HomeCard({ s, products }: { s: StoreSettings; products: Pickable
 }
 
 /* ------------------------------------------------------------------------------------------------ social */
+
+/* ------------------------------------------------------------------------------------------------ site photos */
+
+export function PhotosCard({ s, library }: { s: StoreSettings; library: LibraryItem[] }) {
+  return (
+    <Card id="photos" title="Site photos">
+      <AdminForm action={savePhotosAction}>
+        <p className="adm-hint">The photographs around the shop: the home page, the story page and the unboxing. Upload a new one or choose from pictures you already uploaded. A place left empty is simply left out of the page.</p>
+        {PHOTO_SLOTS.map((slot) => (
+          <ImageField key={slot} name={slot} label={PHOTO_LABELS[slot]} initial={s.photos?.[slot] ?? null} library={library} defaultAlt="A BADDIE photograph" empty="Nothing chosen: this place is left out of the page." />
+        ))}
+        <Submit variant="primary">Save photos</Submit>
+      </AdminForm>
+    </Card>
+  );
+}
 
 export function SocialCard({ s }: { s: StoreSettings }) {
   return (

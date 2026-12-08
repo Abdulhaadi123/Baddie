@@ -384,7 +384,7 @@ describe("the admin panel with pictures on Cloudinary", () => {
   it("accepts pictures from the shop's own places and refuses addresses on other sites", async () => {
     const { ctx, storage } = await shop();
     const base = storage.publicBase;
-    const accepted = [`${base}2026/12/abc123.png`, `${base}a/b-c_d.webp`, "/media/2026/12/abc123.png", "/products/red-flag.png", "/images/a/hero_1.jpg"];
+    const accepted = [`${base}2026/12/abc123.png`, `${base}a/b-c_d.webp`, "/media/2026/12/abc123.png"];
     const refused = [
       "https://res.cloudinary.com/other-cloud/image/upload/baddie/2026/12/abc.png", // another account
       "https://res.cloudinary.com/my-cloud/image/upload/other-folder/2026/12/abc.png", // a folder the shop does not use
@@ -407,6 +407,8 @@ describe("the admin panel with pictures on Cloudinary", () => {
       "/media/2026/12/UPPER.PNG",
       "/products/../secret.png",
       "/other/x.png",
+      "/products/red-flag.png", // the site keeps no pictures of its own any more: they all live in the picture storage
+      "/images/a/hero_1.jpg",
       "",
     ];
     for (const src of accepted) expect(isShopPicture(src, storage), src).toBe(true);
