@@ -40,3 +40,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local development database, uploads and generated secrets (see docs/ARCHITECTURE.md)
+/.data/
+/.data-*/
+
+# python bytecode from the browser test scripts
+__pycache__/
+*.pyc

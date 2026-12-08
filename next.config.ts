@@ -15,6 +15,18 @@ const securityHeaders = [
 
 const longCache = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
 
+/**
+ * The admin panel is personal, live and never meant to be framed, indexed or kept in a shared cache. (The shopper pages
+ * that show one person's data, such as the account and order tracking, are rendered per request, which Next sends as
+ * `private, no-store`, and robots.txt keeps them out of search engines.)
+ */
+const privateHeaders = [
+  { key: "Cache-Control", value: "private, no-store, max-age=0" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+  { key: "Referrer-Policy", value: "same-origin" },
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -30,6 +42,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      { source: "/admin/:path*", headers: privateHeaders },
+      { source: "/admin", headers: privateHeaders },
       // Photos and product renders keep their filenames, so revalidate in the background instead of marking them immutable.
       { source: "/images/:path*", headers: longCache },
       { source: "/products/:path*", headers: longCache },
