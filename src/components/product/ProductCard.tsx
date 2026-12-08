@@ -49,7 +49,7 @@ export function ProductCard({ product: p, priority, sizes = "(min-width: 1280px)
   return (
     <article className={cn("group relative", className)} data-product-card>
       <div className={cn("relative overflow-hidden rounded-[1.75rem] shadow-paper ring-1 ring-fg/5 transition-shadow duration-500 group-hover:shadow-lift", shape === "tall" ? "aspect-[3/4]" : "aspect-[4/3]")} style={{ background: p.wash }}>
-        <TLink href={`/product/${p.slug}`} className="absolute inset-0 block" aria-label={`${p.name}, ${p.tagline}`} data-cursor="View">
+        <TLink href={`/product/${p.slug}`} className="absolute inset-0 block" aria-label={p.tagline ? `${p.name}, ${p.tagline}` : p.name} data-cursor="View">
           <div className="absolute inset-0 transition-transform duration-[1100ms] [transition-timing-function:var(--ease-out-expo)] group-hover:scale-[1.045]">
             <ProductImage product={p} priority={priority} sizes={sizes} fit={shape === "tall" ? "cover" : "contain"} />
           </div>

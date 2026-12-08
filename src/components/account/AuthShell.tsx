@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Heart, MapPin, PackageCheck } from "lucide-react";
 import { ProductImage } from "@/components/product/ProductImage";
-import { PRODUCT_BY_ID } from "@/data/catalog";
+import { getCatalogApi } from "@/server/web/catalog";
 
 const PERKS = [
   { icon: PackageCheck, title: "Track every order", text: "Follow each parcel from the box to your door." },
@@ -9,9 +9,10 @@ const PERKS = [
   { icon: Heart, title: "A wishlist that stays", text: "Everything you hearted, in one place." },
 ];
 
-/** The frame for login, sign-up and password reset: a brand panel on wide screens, the form in a card. */
-export function AuthShell({ children, image = "red-flag" }: { children: ReactNode; image?: string }) {
-  const p = PRODUCT_BY_ID[image];
+/** The frame for login, sign-up and password reset: a brand panel on wide screens, the form in a card. The picture is the shop's hero product unless one is given. */
+export async function AuthShell({ children, image }: { children: ReactNode; image?: string }) {
+  const catalog = await getCatalogApi();
+  const p = (image ? catalog.byId.get(image) : undefined) ?? catalog.hero;
   return (
     <div className="page-container grid items-stretch gap-6 pb-16 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-8 lg:pb-24">
       <aside className="relative hidden min-h-[36rem] flex-col overflow-hidden rounded-[2rem] shadow-paper ring-1 ring-fg/5 lg:flex" style={{ background: p?.wash }}>
@@ -42,15 +43,5 @@ export function AuthShell({ children, image = "red-flag" }: { children: ReactNod
       </aside>
       <div className="card flex flex-col justify-center p-6 sm:p-10 lg:p-12">{children}</div>
     </div>
-  );
-}
-
-/** The two-line heading inside the auth card. */
-export function AuthHeading({ title, text }: { title: ReactNode; text?: ReactNode }) {
-  return (
-    <header className="mb-7">
-      <h2 className="display-md">{title}</h2>
-      {text && <p className="lead mt-3 max-w-[44ch]">{text}</p>}
-    </header>
   );
 }

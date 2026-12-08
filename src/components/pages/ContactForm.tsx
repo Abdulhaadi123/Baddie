@@ -2,17 +2,19 @@
 
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, Info } from "lucide-react";
+import { Check } from "lucide-react";
 import { TLink } from "@/components/shell/Transition";
 import { Field, Notice, SelectField, SubmitButton, TextAreaField } from "@/components/ui/Form";
-import { STORE, whatsappLink } from "@/data/store";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
+import { whatsappLink } from "@/lib/store-settings";
 import { CONTACT_TOPICS, validateContact, type ContactInput } from "@/lib/contact";
-import { useProfile } from "@/store/useAccountStore";
+import { useShopper } from "@/components/shopper/ShopperProvider";
 
-/** The contact form. It posts to /api/contact, which in this demo checks the message but does not deliver it anywhere. */
+/** The contact form. It posts to /api/contact, which stores the message for the shop team (admin panel → Messages). */
 export function ContactForm() {
   const params = useSearchParams();
-  const profile = useProfile();
+  const profile = useShopper();
+  const { settings } = useCatalog();
   const [values, setValues] = useState<ContactInput>({
     name: "",
     email: "",
@@ -53,24 +55,23 @@ export function ContactForm() {
   };
 
   if (sent) {
-    const wa = whatsappLink(`Hello BADDIE, I just used the contact form${v.order ? ` about order ${v.order}` : ""}.`);
+    const wa = whatsappLink(settings, `Hello BADDIE, I just used the contact form${v.order ? ` about order ${v.order}` : ""}.`);
     return (
       <div className="card p-6 sm:p-10" role="status">
         <span className="grid h-14 w-14 place-items-center rounded-full bg-ok/15 text-ok">
           <Check className="h-7 w-7" strokeWidth={2.5} aria-hidden="true" />
         </span>
         <h2 className="display-md mt-6">Thanks, {v.name.trim().split(/\s+/)[0]}</h2>
-        <p className="lead mt-3 max-w-[44ch]">Your message passed our checks.</p>
-        <Notice tone="warning" className="mt-6 flex gap-3">
-          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            Demo store: the message was <strong>not delivered</strong> to anyone, because there is no inbox behind this form yet. For a real reply, email{" "}
-            <a className="font-semibold underline underline-offset-4" href={`mailto:${STORE.email}`}>
-              {STORE.email}
-            </a>
-            {wa ? " or use WhatsApp" : ""}.
-          </span>
-        </Notice>
+        <p className="lead mt-3 max-w-[44ch]">
+          Your message is with the team. We reply {settings.hours.toLowerCase().startsWith("mon") ? `${settings.hours}` : `during ${settings.hours}`}, to {v.email.trim()}.
+        </p>
+        <p className="mt-4 text-[0.95rem] text-muted">
+          Need us sooner? Email{" "}
+          <a className="font-semibold underline underline-offset-4" href={`mailto:${settings.email}`}>
+            {settings.email}
+          </a>
+          {wa ? " or use WhatsApp" : ""}.
+        </p>
         <div className="mt-7 flex flex-wrap gap-3">
           {wa && (
             <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-solid">

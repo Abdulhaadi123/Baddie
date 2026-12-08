@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { Clock, Mail, MessageCircle, PackageSearch, RotateCcw } from "lucide-react";
+import { Clock, Mail, MapPin, MessageCircle, PackageSearch, Phone, RotateCcw } from "lucide-react";
 import { ContactForm } from "@/components/pages/ContactForm";
 import { PageIntro } from "@/components/shop/PageIntro";
 import { TLink } from "@/components/shell/Transition";
-import { STORE, whatsappLink } from "@/data/store";
+import { whatsappLink } from "@/lib/store-settings";
+import { getCatalogApi } from "@/server/web/catalog";
 
 export const metadata: Metadata = {
   title: "Contact us",
@@ -12,10 +13,12 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
 };
 
-export default function ContactPage() {
-  const wa = whatsappLink();
+export default async function ContactPage() {
+  const { settings } = await getCatalogApi();
+  const wa = whatsappLink(settings);
   const channels = [
-    { icon: Mail, title: "Email", text: STORE.email, href: `mailto:${STORE.email}` },
+    { icon: Mail, title: "Email", text: settings.email, href: `mailto:${settings.email}` },
+    ...(settings.phone ? [{ icon: Phone, title: "Phone", text: settings.phone, href: `tel:${settings.phone.replace(/[^\d+]/g, "")}` }] : []),
     ...(wa ? [{ icon: MessageCircle, title: "WhatsApp", text: "Chat with us", href: wa, external: true }] : []),
   ] as { icon: typeof Mail; title: string; text: string; href: string; external?: boolean }[];
   return (
@@ -48,11 +51,15 @@ export default function ContactPage() {
                 <Clock className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span>
                   <span className="block font-display text-[0.95rem] font-bold">Opening hours</span>
-                  <span className="block text-[0.88rem] text-muted">{STORE.hours}</span>
+                  <span className="block text-[0.88rem] text-muted">{settings.hours}</span>
                 </span>
               </li>
             </ul>
-            <p className="micro mt-5">The email address is a placeholder until the shop launches.</p>
+            {settings.address && (
+              <p className="mt-4 flex items-start gap-3 text-[0.9rem] text-muted">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> {settings.address}
+              </p>
+            )}
           </div>
           <div className="card p-6 sm:p-7">
             <h2 className="display-sm">Quick answers</h2>

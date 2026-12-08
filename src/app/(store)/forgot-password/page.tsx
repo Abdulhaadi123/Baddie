@@ -1,19 +1,18 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
-import { AuthShell } from "@/components/account/AuthShell";
 import { ForgotForm } from "@/components/account/AuthForms";
+import { AuthShell } from "@/components/account/AuthShell";
 import { PageIntro } from "@/components/shop/PageIntro";
+import { first, type SearchParams } from "@/lib/search-params";
 
-export const metadata: Metadata = { title: "Forgot password", description: "Choose a new password for your BADDIE account.", robots: { index: false } };
+export const metadata: Metadata = { title: "Forgot password", description: "Get a link to choose a new password for your BADDIE account.", robots: { index: false } };
 
-export default function ForgotPasswordRoute() {
+export default async function ForgotPasswordRoute({ searchParams }: { searchParams: SearchParams }) {
+  const email = first((await searchParams).email);
   return (
     <>
       <PageIntro compact crumbs={[{ label: "Home", href: "/" }, { label: "Log in", href: "/login" }, { label: "Forgot password" }]} eyebrow="Account" title={<>Forgot your <em>password</em>?</>} />
       <AuthShell image="noir-intent">
-        <Suspense fallback={<div className="h-96 animate-pulse rounded-3xl bg-fg/[0.05]" aria-busy="true" />}>
-          <ForgotForm />
-        </Suspense>
+        <ForgotForm email={email} />
       </AuthShell>
     </>
   );

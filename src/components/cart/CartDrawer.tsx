@@ -3,13 +3,14 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { ShoppingBag, X } from "lucide-react";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { Price } from "@/components/product/Price";
 import { ProductImage } from "@/components/product/ProductImage";
 import { QtyStepper } from "@/components/product/QtyStepper";
 import { Pennant } from "@/components/ui/Pennant";
 import { TLink } from "@/components/shell/Transition";
-import { STORE } from "@/data/store";
 import { useCartPricing } from "@/lib/commerce/live";
+import { useStock } from "@/lib/commerce/useAddToBag";
 import { MAX_QTY } from "@/lib/commerce/pricing";
 import { trapFocus } from "@/lib/focus";
 import { formatPKR } from "@/lib/format";
@@ -24,6 +25,7 @@ export function CartDrawer() {
   const setQuantity = useCartStore((s) => s.setQuantity);
   const removeLine = useCartStore((s) => s.removeLine);
   const pricing = useCartPricing();
+  const stock = useStock();
   const pathname = usePathname();
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -50,8 +52,8 @@ export function CartDrawer() {
   }, [open, setOpen]);
 
   const close = () => setOpen(false);
-  const threshold = STORE.freeShippingThreshold;
-  const progress = Math.min(1, pricing.subtotal / threshold);
+  const threshold = useCatalog().settings.freeShippingThreshold;
+  const progress = threshold > 0 ? Math.min(1, pricing.subtotal / threshold) : 1;
   const empty = pricing.ready && pricing.lines.length === 0;
 
   return (
@@ -97,6 +99,7 @@ export function CartDrawer() {
           </div>
         ) : (
           <>
+            {threshold > 0 && (
             <div className="mx-5 mb-1 rounded-[1.4rem] bg-surface px-5 py-4 shadow-paper ring-1 ring-fg/5">
               <p className="micro flex items-center gap-2 text-fg">
                 <Pennant className="h-3 w-auto text-flag" />
@@ -112,6 +115,7 @@ export function CartDrawer() {
                 <div className="h-full origin-left rounded-full bg-flag transition-transform duration-700 [transition-timing-function:var(--ease-out-expo)]" style={{ transform: `scaleX(${progress})` }} />
               </div>
             </div>
+            )}
 
             <ul className="no-scrollbar flex-1 space-y-3 overflow-y-auto px-5 py-3" data-lenis-prevent>
               {pricing.lines.map((l) => (
@@ -133,7 +137,7 @@ export function CartDrawer() {
                       <Price price={l.total} compareAt={l.compareAt ? l.compareAt * l.quantity : undefined} size="sm" />
                     </div>
                     <div className="mt-auto flex items-center justify-between pt-3">
-                      <QtyStepper size="sm" value={l.quantity} max={Math.min(MAX_QTY, Math.max(1, l.available))} label={`${l.product.name} quantity`} onChange={(n) => setQuantity(l.key, n)} />
+                      <QtyStepper size="sm" value={l.quantity} max={Math.min(MAX_QTY, Math.max(1, l.available))} label={`${l.product.name} quantity`} onChange={(n) => setQuantity(l.key, n, stock)} />
                       <button type="button" onClick={() => removeLine(l.key)} className="micro text-muted underline-offset-4 hover:text-fg hover:underline">
                         Remove
                       </button>

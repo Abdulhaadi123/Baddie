@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Compass } from "lucide-react";
+import { CatalogProvider } from "@/components/catalog/CatalogProvider";
 import { Shell } from "@/components/shell/Shell";
+import { getCatalog } from "@/server/web/catalog";
 import { PageIntro } from "@/components/shop/PageIntro";
 import { TLink } from "@/components/shell/Transition";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -17,8 +19,10 @@ const WAYS = [
 ];
 
 /** Unknown addresses end up here: the shop is still wrapped around it, so there is always a way back. */
-export default function NotFound() {
+export default async function NotFound() {
+  const catalog = await getCatalog();
   return (
+    <CatalogProvider catalog={catalog}>
     <Shell>
       <PageIntro compact crumbs={[{ label: "Home", href: "/" }, { label: "Not found" }]} eyebrow="Error 404" title={<>Page not <em>found</em></>} />
       <div className="page-container py-12 sm:py-16">
@@ -41,5 +45,6 @@ export default function NotFound() {
         </ul>
       </div>
     </Shell>
+    </CatalogProvider>
   );
 }

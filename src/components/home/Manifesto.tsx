@@ -1,14 +1,15 @@
 import Image from "next/image";
 import { SectionTitle } from "@/components/ui/SectionTitle";
-import { PRINCIPLES } from "@/data/brand";
 import { PHOTOS } from "@/data/photos";
+import { getSettings } from "@/server/web/catalog";
 import { ScrubText } from "./ScrubText";
 
 /**
  * The brand story. A statement lights up word by word, the four principles sit underneath, and the real photograph of
  * the matte black cartons stands beside them.
  */
-export function Manifesto() {
+export async function Manifesto() {
+  const { principles } = await getSettings();
   return (
     <section id="story" className="theme-bone section-y-sm relative overflow-hidden" aria-labelledby="story-title">
       <div className="page-container">
@@ -21,9 +22,9 @@ export function Manifesto() {
               emphasis={["noticed", "apologetic"]}
             />
             <ol className="mt-12 grid gap-4 sm:grid-cols-2 sm:gap-5" data-reveal="stagger">
-              {PRINCIPLES.map((p) => (
-                <li key={p.n} className="card grid content-start gap-3 p-6 sm:p-7">
-                  <span className="eyebrow tnum text-accent-text">{p.n}</span>
+              {principles.map((p, i) => (
+                <li key={p.title} className="card grid content-start gap-3 p-6 sm:p-7">
+                  <span className="eyebrow tnum text-accent-text">{String(i + 1).padStart(2, "0")}</span>
                   <h3 className="display-sm">{p.title}</h3>
                   <p className="text-[0.95rem] leading-relaxed text-muted">{p.text}</p>
                 </li>

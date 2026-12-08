@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { ProductImage } from "@/components/product/ProductImage";
-import { CATEGORIES, PRODUCT_BY_ID } from "@/data/catalog";
-import { SOCIALS } from "@/data/brand";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { MENU_LINKS, QUICK_LINKS } from "@/data/nav";
-import { whatsappLink } from "@/data/store";
+import { previewFor } from "@/lib/commerce/picks";
+import { socialLinks, whatsappLink } from "@/lib/store-settings";
 import { gsap } from "@/lib/gsap";
 import { trapFocus } from "@/lib/focus";
 import { lockScroll, unlockScroll } from "@/lib/scroll";
@@ -25,8 +25,10 @@ export function MenuOverlay() {
   const rootRef = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
   const [hover, setHover] = useState(0);
-  const wa = whatsappLink();
-  const socials = SOCIALS.filter((s) => s.url);
+  const catalog = useCatalog();
+  const wa = whatsappLink(catalog.settings);
+  const socials = socialLinks(catalog.settings);
+  const categories = catalog.categories.filter((c) => c.count > 0);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -77,7 +79,7 @@ export function MenuOverlay() {
 
       <div
         data-lenis-prevent
-        className="relative z-10 mx-auto grid h-full max-w-[calc(var(--content-max)+var(--gutter)*2)] grid-rows-[1fr_auto] gap-8 overflow-y-auto overscroll-contain px-[var(--gutter)] pb-6 pt-[calc(var(--header-h)-0.5rem)] text-fg lg:grid-cols-[1.2fr_1fr] lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-x-16 lg:pb-8 lg:pt-[calc(5.5rem+1rem)]"
+        className="relative z-10 mx-auto grid h-full max-w-[calc(var(--content-max)+var(--gutter)*2)] grid-rows-[1fr_auto] gap-8 overflow-y-auto overscroll-contain px-[var(--gutter)] pb-6 pt-[calc(var(--header-h)-0.5rem)] text-fg lg:grid-cols-[1.2fr_1fr] lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-x-16 lg:pb-8 lg:pt-[calc(5.5rem+1rem+var(--bar-h))]"
       >
         <nav aria-label="Primary" className="flex flex-col justify-center lg:min-h-0">
           <ul className="flex flex-col">
@@ -113,7 +115,7 @@ export function MenuOverlay() {
         <aside className="flex flex-col gap-8 lg:min-h-0 lg:justify-between">
           <div data-extra className="relative hidden aspect-[4/5] h-[min(38svh,23rem)] max-w-full self-start lg:block" aria-hidden="true">
             {MENU_LINKS.map((item, i) => {
-              const p = PRODUCT_BY_ID[item.previewId];
+              const p = previewFor(catalog, item.preview);
               if (!p) return null;
               return (
                 <div
@@ -136,7 +138,7 @@ export function MenuOverlay() {
           <div data-extra>
             <p className="eyebrow mb-4 text-muted">Shop by category</p>
             <ul className="flex flex-wrap gap-2">
-              {CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <li key={c.id}>
                   <TLink href={c.href} className="inline-flex h-10 items-center rounded-full bg-surface px-4 font-display text-[0.86rem] font-bold ring-1 ring-fg/15 transition-colors hover:bg-fg hover:text-bg hover:ring-fg">
                     {c.name}
@@ -163,7 +165,7 @@ export function MenuOverlay() {
           {socials.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               {socials.map((s) => (
-                <a key={s.id} href={s.url ?? undefined} target="_blank" rel="noopener noreferrer" className="rounded-full bg-surface px-4 py-2.5 font-display text-sm font-bold ring-1 ring-fg/15 transition-colors hover:bg-fg hover:text-bg">
+                <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer" className="rounded-full bg-surface px-4 py-2.5 font-display text-sm font-bold ring-1 ring-fg/15 transition-colors hover:bg-fg hover:text-bg">
                   {s.label}
                 </a>
               ))}

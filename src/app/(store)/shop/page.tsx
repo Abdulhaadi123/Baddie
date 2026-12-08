@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CATEGORIES } from "@/data/catalog";
+import { getCatalog } from "@/server/web/catalog";
 import { PageIntro } from "@/components/shop/PageIntro";
 import { ShopClient } from "@/components/shop/ShopClient";
 import { TLink } from "@/components/shell/Transition";
@@ -10,7 +10,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/shop" },
 };
 
-export default function ShopPage() {
+export default async function ShopPage() {
+  const { categories } = await getCatalog();
   return (
     <>
       <PageIntro
@@ -20,7 +21,7 @@ export default function ShopPage() {
         intro="Roll-ons, flacons and faceted glass, for women, men and everyone. Filter by who it is for, how strong it is, or which note you reach for."
       >
         <ul className="no-scrollbar -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0" aria-label="Categories">
-          {CATEGORIES.map((c) => (
+          {categories.map((c) => (
             <li key={c.id} className="shrink-0">
               <TLink href={c.href} className="inline-flex h-10 items-center rounded-full bg-surface px-4 font-display text-[0.88rem] font-bold ring-1 ring-fg/20 transition-colors hover:bg-fg hover:text-bg hover:ring-fg">
                 {c.name}

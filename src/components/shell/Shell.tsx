@@ -12,11 +12,14 @@ import { Toaster } from "./Toaster";
 import { TransitionProvider } from "./Transition";
 
 /** Everything that stays put while store pages change. */
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ children, closedAnnouncement }: { children: ReactNode; closedAnnouncement?: string }) {
   return (
     <TransitionProvider>
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
       <Loader />
-      <SiteHeader />
+      <SiteHeader closedAnnouncement={closedAnnouncement} />
       <MenuOverlay />
       <main id="main" tabIndex={-1} className="outline-none">
         {children}
@@ -28,6 +31,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <Cursor />
       <SmoothScroll />
       <RevealManager />
+      <div className="grain" aria-hidden="true" />
     </TransitionProvider>
   );
 }

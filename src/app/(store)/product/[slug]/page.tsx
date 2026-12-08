@@ -9,20 +9,16 @@ import { ProductRail } from "@/components/storefront/FeaturedScroller";
 import { RecentlyViewed } from "@/components/storefront/RecentlyViewed";
 import { Breadcrumbs, type Crumb } from "@/components/ui/Breadcrumbs";
 import { ArrowLink, SectionTitle } from "@/components/ui/SectionTitle";
-import { FAMILIES, GENDERS, PRODUCTS, PRODUCT_BY_ID, getProductDetail, unitPrice } from "@/data/catalog";
+import { FAMILIES, GENDERS, unitPrice } from "@/data/catalog";
 import { relatedProducts } from "@/lib/commerce/related";
-import { getSiteUrl } from "@/lib/site";
+import { absoluteUrl, getSiteUrl } from "@/lib/site";
+import { getCatalogApi, getProductDetail } from "@/server/web/catalog";
 
 type Params = { slug: string };
 
-export const dynamicParams = false;
-export function generateStaticParams(): Params[] {
-  return PRODUCTS.map((p) => ({ slug: p.slug }));
-}
-
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { slug } = await params;
-  const p = getProductDetail(slug);
+  const p = await getProductDetail(slug);
   if (!p) return { title: "Fragrance not found" };
   const title = p.kind === "fragrance" ? `${p.name}, ${p.concentration}` : p.name;
   const description = `${p.tagline}. ${p.description}`.slice(0, 200);
@@ -30,14 +26,14 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     title,
     description,
     alternates: { canonical: `/product/${p.slug}` },
-    openGraph: { type: "website", title: `${title} · BADDIE`, description, url: `/product/${p.slug}`, images: [{ url: p.image.src, width: p.image.w, height: p.image.h, alt: p.image.alt }] },
-    twitter: { card: "summary_large_image", title: `${title} · BADDIE`, description, images: [p.image.src] },
+    openGraph: { type: "website", title: `${title} · BADDIE`, description, url: `/product/${p.slug}`, images: p.image.src ? [{ url: p.image.src, width: p.image.w, height: p.image.h, alt: p.image.alt }] : undefined },
+    twitter: { card: "summary_large_image", title: `${title} · BADDIE`, description, images: p.image.src ? [p.image.src] : undefined },
   };
 }
 
 export default async function ProductPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
-  const p = getProductDetail(slug);
+  const [p, catalog] = await Promise.all([getProductDetail(slug), getCatalogApi()]);
   if (!p) notFound();
 
   const isSet = p.kind !== "fragrance";
@@ -50,7 +46,7 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
       : { label: gender?.label ?? "Fragrances", href: `/shop?gender=${p.gender}` },
     { label: p.name },
   ];
-  const related = relatedProducts(p, 8);
+  const related = relatedProducts(p, catalog.products, 8);
   const family = FAMILIES.find((f) => f.id === p.families[0]);
   const base = getSiteUrl();
 
@@ -61,7 +57,7 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
     description: p.description,
     sku: p.sku,
     brand: { "@type": "Brand", name: "BADDIE" },
-    image: [`${base}${p.image.src}`],
+    image: p.image.src ? [absoluteUrl(base, p.image.src)] : undefined,
     category: isSet ? (p.kind === "gift-set" ? "Gift set" : "Discovery set") : p.concentration,
     offers: {
       "@type": "Offer",
@@ -80,8 +76,8 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
       </div>
       <ProductHero detail={p} />
 
-      {/* the notes */}
-      {!isSet && (
+      {/* the notes (left out when none were entered) */}
+      {!isSet && (p.notes.top.length > 0 || p.notes.heart.length > 0 || p.notes.base.length > 0) && (
         <section className="section-y-sm" aria-labelledby="notes-title">
           <div className="page-container grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20">
             <div>
@@ -113,7 +109,7 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
             <SectionTitle eyebrow="In the carton" id="inside-title" title={<>What is <em>inside</em></>} intro="Every fragrance in the set is a full BADDIE original. Open one to read its notes." />
             <ul className="mt-10 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
               {p.contains.map((c) => {
-                const item = PRODUCT_BY_ID[c.id];
+                const item = catalog.byId.get(c.id);
                 if (!item) return null;
                 return (
                   <li key={c.id}>
@@ -144,17 +140,23 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
           <div className="relative isolate overflow-hidden rounded-[2.5rem] px-6 py-14 sm:rounded-[3rem] sm:px-12 sm:py-20 lg:px-20" style={{ background: p.wash }}>
             <span aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 -z-10 h-[24rem] w-[24rem] rounded-full bg-white/45" />
             <span aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-1/3 -z-10 h-[18rem] w-[18rem] rounded-full bg-white/30" />
-            <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)] lg:gap-20">
-              <div>
-                <p className="eyebrow mb-5 flex items-center gap-3 text-muted">
-                  <span className="h-px w-8 bg-flag" aria-hidden="true" />
-                  The story
-                </p>
-                <h2 id="story-title" className="sr-only">
-                  The story of {p.name}
+            <div className={p.story ? "grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)] lg:gap-20" : "grid gap-10"}>
+              {p.story ? (
+                <div>
+                  <p className="eyebrow mb-5 flex items-center gap-3 text-muted">
+                    <span className="h-px w-8 bg-flag" aria-hidden="true" />
+                    The story
+                  </p>
+                  <h2 id="story-title" className="sr-only">
+                    The story of {p.name}
+                  </h2>
+                  <p className="voice text-[clamp(1.7rem,3.2vw,2.7rem)] leading-[1.18] text-fg">{p.story}</p>
+                </div>
+              ) : (
+                <h2 id="story-title" className="display-md">
+                  What you get with {p.name}
                 </h2>
-                <p className="voice text-[clamp(1.7rem,3.2vw,2.7rem)] leading-[1.18] text-fg">{p.story}</p>
-              </div>
+              )}
               <ul className="grid content-start gap-4 self-end text-[1rem]">
                 {p.highlights.map((h) => (
                   <li key={h} className="flex gap-3.5 rounded-[1.25rem] bg-white/60 px-5 py-4 ring-1 ring-fg/5 backdrop-blur-sm">

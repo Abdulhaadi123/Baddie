@@ -4,28 +4,24 @@ import { ProductImage } from "@/components/product/ProductImage";
 import { PageIntro } from "@/components/shop/PageIntro";
 import { TLink } from "@/components/shell/Transition";
 import { ShopClient } from "@/components/shop/ShopClient";
-import { COLLECTIONS, PRODUCT_BY_ID, collectionById } from "@/data/catalog";
+import { getCatalogApi } from "@/server/web/catalog";
 
 type Params = { id: string };
 
-export const dynamicParams = false;
-export function generateStaticParams(): Params[] {
-  return COLLECTIONS.map((c) => ({ id: c.id }));
-}
-
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { id } = await params;
-  const c = collectionById(id);
+  const c = (await getCatalogApi()).collectionById.get(id);
   if (!c) return { title: "Collection not found" };
   return { title: c.name, description: `${c.tagline} ${c.blurb}`, alternates: { canonical: `/collections/${c.id}` } };
 }
 
 export default async function CollectionPage({ params }: { params: Promise<Params> }) {
   const { id } = await params;
-  const c = collectionById(id);
+  const catalog = await getCatalogApi();
+  const c = catalog.collectionById.get(id);
   if (!c) notFound();
-  const cover = PRODUCT_BY_ID[c.cover];
-  const others = COLLECTIONS.filter((x) => x.id !== c.id);
+  const cover = catalog.byId.get(c.cover);
+  const others = catalog.collections.filter((x) => x.id !== c.id);
 
   return (
     <>

@@ -1,4 +1,4 @@
-import { CATEGORIES, PRODUCT_BY_ID, categoryCount } from "@/data/catalog";
+import { getCatalogApi } from "@/server/web/catalog";
 import { ProductImage } from "@/components/product/ProductImage";
 import { TLink } from "@/components/shell/Transition";
 import { ArrowLink, SectionTitle } from "@/components/ui/SectionTitle";
@@ -6,16 +6,20 @@ import { ArrowLink, SectionTitle } from "@/components/ui/SectionTitle";
 const SHOWN = 10;
 
 /** Shop by category: ten tiles with a studio render of the cover fragrance, and chips for the rest. */
-export function CategoryGrid() {
-  const tiles = CATEGORIES.slice(0, SHOWN);
+export async function CategoryGrid() {
+  const catalog = await getCatalogApi();
+  // a category with nothing in it would be a dead end, so only the ones that hold products are shown
+  const categories = catalog.categories.filter((c) => c.count > 0);
+  const tiles = categories.slice(0, SHOWN);
+  if (tiles.length === 0) return null;
   return (
     <section className="theme-white section-y-sm" aria-labelledby="cats-title">
       <div className="page-container">
-        <SectionTitle eyebrow="Shop by category" id="cats-title" title="Find your kind of fragrance" actions={<ArrowLink href="/shop">All {CATEGORIES.length} categories</ArrowLink>} />
+        <SectionTitle eyebrow="Shop by category" id="cats-title" title="Find your kind of fragrance" actions={<ArrowLink href="/shop">All {categories.length} categories</ArrowLink>} />
         <ul className="mt-12 grid grid-cols-2 gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-5">
           {tiles.map((c) => {
-            const cover = PRODUCT_BY_ID[c.cover];
-            const n = categoryCount(c);
+            const cover = catalog.byId.get(c.cover);
+            const n = c.count;
             return (
               <li key={c.id}>
                 <TLink href={c.href} className="group block h-full">
@@ -37,7 +41,7 @@ export function CategoryGrid() {
           })}
         </ul>
         <ul className="no-scrollbar -mx-[var(--gutter)] mt-8 flex gap-2.5 overflow-x-auto px-[var(--gutter)] pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0" aria-label="More categories">
-          {CATEGORIES.slice(SHOWN).map((c) => (
+          {categories.slice(SHOWN).map((c) => (
             <li key={c.id} className="shrink-0">
               <TLink href={c.href} className="inline-flex h-11 items-center rounded-full bg-surface px-5 font-display text-[0.9rem] font-bold ring-1 ring-fg/20 transition-colors hover:bg-fg hover:text-bg hover:ring-fg">
                 {c.name}

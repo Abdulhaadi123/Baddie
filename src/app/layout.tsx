@@ -4,30 +4,23 @@ import "@fontsource-variable/figtree/wght.css";
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "./globals.css";
-import { BRAND } from "@/data/brand";
 import { getSiteUrl } from "@/lib/site";
+import { getSettings } from "@/server/web/catalog";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(getSiteUrl()),
-  title: {
-    default: "BADDIE — Wear the warning",
-    template: "%s · BADDIE",
-  },
-  description: BRAND.description,
-  applicationName: "BADDIE",
-  keywords: ["extrait de parfum", "roll-on perfume", "luxury fragrance", "BADDIE", "Red Flag", "perfume Pakistan"],
-  openGraph: {
-    type: "website",
-    siteName: "BADDIE",
-    title: "BADDIE — Wear the warning",
-    description: BRAND.description,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "BADDIE — Wear the warning",
-    description: BRAND.description,
-  },
-};
+/** The name, tagline and description come from Settings (admin panel), so renaming the brand needs no code change. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { name, tagline, description } = await getSettings();
+  const title = `${name} — ${tagline.replace(/\.$/, "")}`;
+  return {
+    metadataBase: new URL(getSiteUrl()),
+    title: { default: title, template: `%s · ${name}` },
+    description,
+    applicationName: name,
+    keywords: ["extrait de parfum", "roll-on perfume", "luxury fragrance", name, "perfume Pakistan"],
+    openGraph: { type: "website", siteName: name, title, description },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#f8f5ef",
@@ -55,11 +48,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </noscript>
       </head>
       <body>
-        <a href="#main" className="skip-link">
-          Skip to content
-        </a>
         {children}
-        <div className="grain" aria-hidden="true" />
       </body>
     </html>
   );

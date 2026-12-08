@@ -5,19 +5,8 @@ import { usePathname } from "next/navigation";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { Price } from "@/components/product/Price";
 import { ProductImage } from "@/components/product/ProductImage";
-import {
-  CATEGORIES,
-  COLLECTIONS,
-  CONCENTRATION_INFO,
-  FAMILIES,
-  GENDERS,
-  PRODUCTS,
-  PRODUCT_BY_ID,
-  categoryCount,
-  concentrationId,
-  type Gender,
-  type ProductSummary,
-} from "@/data/catalog";
+import { CONCENTRATION_INFO, FAMILIES, GENDERS, concentrationId, type Gender, type ProductSummary } from "@/data/catalog";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { HEADER_NAV, type MegaId } from "@/data/nav";
 import { sortProducts } from "@/lib/commerce/filters";
 import { useUIStore } from "@/store/useUIStore";
@@ -88,8 +77,9 @@ function FootLink({ href, children }: { href: string; children: ReactNode }) {
 /* ───────────────────────── the panels ───────────────────────── */
 
 function ShopPanel() {
+  const { products: PRODUCTS, categories } = useCatalog();
   const types = CONCENTRATION_INFO;
-  const extras = CATEGORIES.filter((c) => ["gifts", "discovery", "limited", "best", "new", "trending"].includes(c.id));
+  const extras = categories.filter((c) => c.count > 0 && ["gifts", "discovery", "limited", "best", "new", "trending"].includes(c.id));
   return (
     <>
       <div className="grid gap-12 px-10 py-10 lg:grid-cols-[1fr_1fr_1fr_minmax(0,1.15fr)]">
@@ -106,7 +96,7 @@ function ShopPanel() {
         </Col>
         <Col title="Sets & specials">
           {extras.map((c) => (
-            <Item key={c.id} href={c.href} label={c.name} count={categoryCount(c)} />
+            <Item key={c.id} href={c.href} label={c.name} count={c.count} />
           ))}
         </Col>
         <div>
@@ -128,6 +118,7 @@ function ShopPanel() {
 }
 
 function GenderPanel({ gender }: { gender: Gender }) {
+  const { products: PRODUCTS } = useCatalog();
   const info = GENDERS.find((g) => g.id === gender)!;
   // everything the "shop women/men/unisex" link will list, sets included, so the numbers match the page
   const mine = PRODUCTS.filter((p) => p.gender === gender);
@@ -175,12 +166,13 @@ function GenderPanel({ gender }: { gender: Gender }) {
 }
 
 function CollectionsPanel() {
+  const { collections, byId } = useCatalog();
   return (
     <>
       <div className="px-10 py-10">
         <ul className="grid grid-cols-4 gap-x-6 gap-y-8">
-          {COLLECTIONS.map((c) => {
-            const cover = PRODUCT_BY_ID[c.cover];
+          {collections.map((c) => {
+            const cover = byId.get(c.cover);
             return (
               <li key={c.id}>
                 <TLink href={`/collections/${c.id}`} className="group flex items-center gap-5">

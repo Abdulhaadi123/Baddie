@@ -1,28 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Banknote, Check, Info, ShoppingBag, Truck, Zap } from "lucide-react";
+import { Banknote, Check, ShoppingBag, TriangleAlert, Truck, Zap } from "lucide-react";
+import { placeOrderAction } from "@/app/(store)/checkout/actions";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { Price } from "@/components/product/Price";
 import { ProductImage } from "@/components/product/ProductImage";
+import { useShopper } from "@/components/shopper/ShopperProvider";
 import { TLink } from "@/components/shell/Transition";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CheckField, Field, Notice, SubmitButton, TextAreaField } from "@/components/ui/Form";
-import { DELIVERY_OPTIONS, EXPRESS_CITIES, PAYMENT_METHODS, STORE, type DeliveryId, type PaymentMethodId } from "@/data/store";
 import { TotalsList } from "@/components/cart/Totals";
+import { validateCheckout, type CheckoutPayload, type PlaceOutcome, type StockProblem } from "@/lib/commerce/checkout";
 import { useCartPricing } from "@/lib/commerce/live";
 import { computeTotals } from "@/lib/commerce/pricing";
-import type { Address, OrderItem } from "@/lib/commerce/orders";
-import { isEmail, normalizePhone } from "@/lib/validation";
+import type { SavedAddress } from "@/lib/commerce/orders";
+import { useStock } from "@/lib/commerce/useAddToBag";
+import { deliveryOptions, paymentOptions, type DeliveryId, type PaymentMethodId } from "@/lib/store-settings";
 import { cn } from "@/lib/cn";
 import { formatPKR } from "@/lib/format";
-import { accountKey, useProfile } from "@/store/useAccountStore";
 import { useCartStore } from "@/store/useCartStore";
-import { useInventoryStore } from "@/store/useInventoryStore";
-import { useOrdersStore } from "@/store/useOrdersStore";
-import { useNewsletterStore } from "@/store/useShopperStore";
 import { useUIStore } from "@/store/useUIStore";
-import { AddressFields, EMPTY_ADDRESS, validateAddress, type AddressForm, type FormErrors } from "./AddressFields";
+import { AddressFields, EMPTY_ADDRESS, type AddressForm, type FormErrors } from "./AddressFields";
 
 /** A numbered card: each step of checkout lives in one. */
 function Step({ n, title, children, hint }: { n: number; title: string; children: React.ReactNode; hint?: string }) {
@@ -62,31 +62,75 @@ function Choice({ checked, onChange, disabled, name, title, meta, children }: { 
   );
 }
 
-export function CheckoutPage() {
+/** What the server said was wrong with the bag, in words the shopper can act on. */
+function Problems({ stock, onFixStock, couponProblem, priceChanged, error }: { stock?: StockProblem[]; onFixStock: () => void; couponProblem?: boolean; priceChanged?: { total: number }; error?: string }) {
+  if (!stock?.length && !couponProblem && !priceChanged && !error) return null;
+  return (
+    <Notice tone="error" className="flex gap-3" >
+      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <div className="space-y-2">
+        {error && <p>{error}</p>}
+        {stock && stock.length > 0 && (
+          <>
+            <p>Some fragrances are not available in the quantity you chose:</p>
+            <ul className="list-disc pl-5">
+              {stock.map((s) => (
+                <li key={`${s.productId}-${s.variantId ?? ""}`}>
+                  {s.name}: {s.available > 0 ? `only ${s.available} left` : "sold out"}
+                </li>
+              ))}
+            </ul>
+            <button type="button" onClick={onFixStock} className="font-semibold underline underline-offset-4">
+              Update my bag
+            </button>
+          </>
+        )}
+        {couponProblem && <p>Your discount code can no longer be used, so we removed it. Check the total below and place the order again.</p>}
+        {priceChanged && (
+          <p>
+            A price changed while you were shopping. The total is now <strong className="tnum">{formatPKR(priceChanged.total)}</strong>. Check it below and place the order again.
+          </p>
+        )}
+      </div>
+    </Notice>
+  );
+}
+
+export function CheckoutPage({ saved }: { saved: SavedAddress[] }) {
   const router = useRouter();
-  const profile = useProfile();
+  const profile = useShopper();
+  const catalog = useCatalog();
+  const { settings } = catalog;
+  const stock = useStock();
   const pushToast = useUIStore((s) => s.pushToast);
-  const couponCode = useCartStore((s) => s.couponCode);
+  const coupon = useCartStore((s) => s.coupon);
+  const removeCoupon = useCartStore((s) => s.removeCoupon);
   const delivery = useCartStore((s) => s.delivery);
   const setDelivery = useCartStore((s) => s.setDelivery);
+  const setQuantity = useCartStore((s) => s.setQuantity);
+  const removeLine = useCartStore((s) => s.removeLine);
   const giftWrap = useCartStore((s) => s.giftWrap);
   const giftNote = useCartStore((s) => s.giftNote);
+
+  const deliveries = deliveryOptions(settings);
+  const payments = paymentOptions(settings);
 
   const [email, setEmail] = useState("");
   const [ship, setShip] = useState<AddressForm>(EMPTY_ADDRESS);
   const [billingSame, setBillingSame] = useState(true);
   const [bill, setBill] = useState<AddressForm>(EMPTY_ADDRESS);
-  const [payment, setPayment] = useState<PaymentMethodId>("cod");
+  const [payment, setPayment] = useState<PaymentMethodId>(payments[0]?.id ?? "cod");
   const [notes, setNotes] = useState("");
   const [news, setNews] = useState(false);
   const [terms, setTerms] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [busy, setBusy] = useState(false);
+  const [problems, setProblems] = useState<Omit<Extract<PlaceOutcome, { ok: false }>, "ok" | "errors">>({ error: "" });
   const [savedId, setSavedId] = useState<string>("new");
+  const [sending, startSending] = useTransition();
   const placed = useRef(false);
   const filled = useRef(false);
 
-  const city = (savedId === "new" ? ship.city : profile?.addresses.find((a) => a.id === savedId)?.city ?? ship.city).trim();
+  const city = (savedId === "new" ? ship.city : saved.find((a) => a.id === savedId)?.city ?? ship.city).trim();
   const pricing = useCartPricing({ city: city || undefined });
 
   // signed-in shoppers start with their details and default address filled in
@@ -94,88 +138,106 @@ export function CheckoutPage() {
     if (!profile || filled.current) return;
     filled.current = true;
     setEmail(profile.email);
-    const def = profile.addresses.find((a) => a.isDefault) ?? profile.addresses[0];
+    const def = saved.find((a) => a.isDefault) ?? saved[0];
     if (def) {
       setSavedId(def.id);
       setShip({ fullName: def.fullName, phone: def.phone, line1: def.line1, line2: def.line2 ?? "", city: def.city, province: def.province, postalCode: def.postalCode ?? "" });
     } else {
       setShip((s) => ({ ...s, fullName: profile.name, phone: profile.phone }));
     }
-  }, [profile]);
+  }, [profile, saved]);
 
-  // express only goes to the big cities
+  // the chosen method may have been switched off in Settings since the page was opened
+  useEffect(() => {
+    if (payments.length && !payments.some((p) => p.id === payment)) setPayment(payments[0].id);
+  }, [payments, payment]);
+
+  // express only goes to the listed cities
   useEffect(() => {
     if (delivery === "express" && !pricing.expressAvailable) setDelivery("standard");
   }, [delivery, pricing.expressAvailable, setDelivery]);
 
-  const feeOf = (id: DeliveryId) => computeTotals(pricing.lines, { couponCode, delivery: id, city: city || undefined }).shipping;
+  const feeOf = (id: DeliveryId) => computeTotals(pricing.lines, { coupon, settings, delivery: id, city: city || undefined }).shipping;
   const bank = payment === "bank-transfer";
+  const chosenDelivery: DeliveryId = pricing.expressAvailable && delivery === "express" ? "express" : "standard";
 
   const pickSaved = (id: string) => {
     setSavedId(id);
     if (id === "new") return setShip((s) => ({ ...EMPTY_ADDRESS, fullName: s.fullName || profile?.name || "", phone: s.phone || profile?.phone || "" }));
-    const a = profile?.addresses.find((x) => x.id === id);
+    const a = saved.find((x) => x.id === id);
     if (a) setShip({ fullName: a.fullName, phone: a.phone, line1: a.line1, line2: a.line2 ?? "", city: a.city, province: a.province, postalCode: a.postalCode ?? "" });
   };
 
+  /** Brings the bag in line with what the shop can actually supply, after the server said some lines are short. */
+  const fixStock = () => {
+    for (const issue of problems.stock ?? []) {
+      const key = issue.variantId ? `${issue.productId}:${issue.variantId}` : issue.productId;
+      if (issue.available <= 0) removeLine(key);
+      else setQuantity(key, issue.available, stock);
+    }
+    setProblems({ error: "" });
+    router.refresh();
+  };
+
+  const focusFirstProblem = () =>
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[aria-invalid="true"]`) ?? document.getElementById("terms-field");
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.focus({ preventScroll: true });
+    });
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy || placed.current) return;
-    const next: FormErrors = { ...validateAddress(ship, "ship"), ...(billingSame ? {} : validateAddress(bill, "bill")) };
-    if (!isEmail(email)) next.email = "Enter a valid email address, so we can send your confirmation.";
-    if (!terms) next.terms = "Please accept the terms to place your order.";
-    setErrors(next);
-    const first = Object.keys(next)[0];
-    if (first) {
+    if (sending || placed.current) return;
+    // the browser sends only the shopper's choices. Prices, stock, the code and the delivery fee are all worked out again on the server.
+    const payload: CheckoutPayload = {
+      lines: pricing.lines.map((l) => ({ productId: l.product.id, variantId: l.variantId, quantity: l.quantity })),
+      couponCode: pricing.coupon?.code,
+      email: email.trim(),
+      shipping: ship,
+      billingSameAsShipping: billingSame,
+      billing: billingSame ? ship : bill,
+      paymentMethod: payment,
+      delivery: chosenDelivery,
+      giftWrap,
+      giftNote: giftWrap ? giftNote.trim() : "",
+      notes: notes.trim(),
+      newsletter: news,
+      acceptedTerms: terms,
+    };
+    const found = validateCheckout(payload);
+    setErrors(found);
+    setProblems({ error: "" });
+    if (Object.keys(found).length) {
       pushToast("Please check the highlighted fields.", { tone: "error" });
-      requestAnimationFrame(() => {
-        const el = document.querySelector<HTMLElement>(`[aria-invalid="true"]`) ?? document.getElementById("terms-field");
-        el?.scrollIntoView({ behavior: "smooth", block: "center" });
-        el?.focus({ preventScroll: true });
-      });
+      focusFirstProblem();
       return;
     }
 
-    setBusy(true);
-    placed.current = true;
-    const toAddress = (a: AddressForm): Address => ({
-      fullName: a.fullName.trim(),
-      phone: normalizePhone(a.phone),
-      line1: a.line1.trim(),
-      line2: a.line2.trim() || undefined,
-      city: a.city.trim(),
-      province: a.province,
-      postalCode: a.postalCode.trim() || undefined,
+    startSending(async () => {
+      const outcome = await placeOrderAction({ ...payload, expectedTotal: pricing.total }).catch(() => null);
+      if (outcome?.ok) {
+        placed.current = true;
+        useCartStore.getState().clear();
+        router.push(outcome.redirectTo);
+        return;
+      }
+      if (!outcome) {
+        setProblems({ error: "We could not reach the server, so nothing was ordered. Please check your connection and try again." });
+        return;
+      }
+      const { errors: fieldErrors, ok: _ok, ...rest } = outcome;
+      void _ok;
+      if (fieldErrors && Object.keys(fieldErrors).length) {
+        setErrors(fieldErrors);
+        focusFirstProblem();
+      }
+      if (rest.couponProblem) removeCoupon();
+      setProblems(rest);
+      // a changed price or short stock means the page's catalogue is out of date: load the current one
+      if (rest.priceChanged || rest.stock?.length || rest.couponProblem) router.refresh();
+      if (!fieldErrors) window.scrollTo({ top: 0, behavior: "smooth" });
     });
-    const shipping = toAddress(ship);
-    const opt = DELIVERY_OPTIONS.find((d) => d.id === (pricing.expressAvailable ? delivery : "standard")) ?? DELIVERY_OPTIONS[0];
-    const items: OrderItem[] = pricing.lines.map((l) => ({ productId: l.product.id, name: l.product.name, variantLabel: l.variantLabel, unitPrice: l.unit, quantity: l.quantity }));
-
-    // a short pause so the button's busy state is seen; there is no server to wait for
-    window.setTimeout(() => {
-      const order = useOrdersStore.getState().place({
-        paymentMethod: payment,
-        customer: { name: shipping.fullName, email: email.trim(), phone: shipping.phone },
-        accountKey: profile ? accountKey(profile.email) : undefined,
-        shipping,
-        billing: billingSame ? shipping : toAddress(bill),
-        billingSameAsShipping: billingSame,
-        items,
-        subtotal: pricing.subtotal,
-        discount: pricing.couponDiscount,
-        couponCode: pricing.coupon?.code,
-        shippingFee: pricing.shipping,
-        total: pricing.total,
-        delivery: { id: opt.id, label: pricing.shippingLabel, eta: opt.eta },
-        giftWrap: giftWrap || undefined,
-        giftNote: giftWrap && giftNote.trim() ? giftNote.trim() : undefined,
-        notes: notes.trim() || undefined,
-      });
-      for (const l of pricing.lines) useInventoryStore.getState().adjust(l.product.id, l.quantity);
-      if (news) useNewsletterStore.getState().subscribe(email.trim());
-      useCartStore.getState().clear();
-      router.push(`/order-confirmation?order=${encodeURIComponent(order.number)}`);
-    }, 650);
   };
 
   if (!pricing.ready) {
@@ -185,6 +247,21 @@ export function CheckoutPage() {
           <div className="h-96 animate-pulse rounded-[1.75rem] bg-fg/[0.06]" />
           <div className="h-72 animate-pulse rounded-[1.75rem] bg-fg/[0.06]" />
         </div>
+      </div>
+    );
+  }
+
+  if (!settings.ordersOpen) {
+    return (
+      <div className="page-container py-12 sm:py-16">
+        <EmptyState icon={<ShoppingBag strokeWidth={1.4} />} title="We are not taking orders right now" text={settings.ordersClosedMessage}>
+          <TLink href="/contact" className="btn btn-solid btn-lg">
+            Contact us
+          </TLink>
+          <TLink href="/shop" className="btn btn-ghost btn-lg">
+            Keep browsing
+          </TLink>
+        </EmptyState>
       </div>
     );
   }
@@ -201,19 +278,12 @@ export function CheckoutPage() {
     );
   }
 
-  const saved = profile?.addresses ?? [];
-
   return (
     <form id="checkout-form" onSubmit={submit} noValidate className="page-container grid items-start gap-8 pb-16 pt-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-12 lg:pb-24">
       <div className="min-w-0 space-y-5">
-        <Notice tone="info" className="flex gap-3">
-          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            This is a demo store: no payment is taken and nothing is delivered. Your order is saved in this browser only, so you can try the whole journey.
-          </span>
-        </Notice>
+        <Problems stock={problems.stock} onFixStock={fixStock} couponProblem={problems.couponProblem} priceChanged={problems.priceChanged} error={problems.error} />
 
-        <Step n={1} title="Contact" hint={profile ? undefined : undefined}>
+        <Step n={1} title="Contact">
           <Field id="email" label="Email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} hint="Your order confirmation goes here." />
           {!profile && (
             <p className="micro mt-3">
@@ -245,14 +315,14 @@ export function CheckoutPage() {
 
         <Step n={3} title="Delivery method">
           <div className="grid gap-3" role="radiogroup" aria-label="Delivery method">
-            {DELIVERY_OPTIONS.map((o) => {
+            {deliveries.map((o) => {
               const fee = feeOf(o.id);
               const off = o.id === "express" && !pricing.expressAvailable;
               return (
-                <Choice key={o.id} name="delivery" checked={delivery === o.id && !off} disabled={off} onChange={() => setDelivery(o.id)} title={o.label} meta={fee === 0 ? "Free" : formatPKR(fee)}>
+                <Choice key={o.id} name="delivery" checked={chosenDelivery === o.id && !off} disabled={off} onChange={() => setDelivery(o.id)} title={o.label} meta={fee === 0 ? "Free" : formatPKR(fee)}>
                   <span className="micro mt-1 flex items-center gap-2 !text-[0.88rem]">
                     {o.id === "express" ? <Zap className="h-3.5 w-3.5" aria-hidden="true" /> : <Truck className="h-3.5 w-3.5" aria-hidden="true" />}
-                    {o.eta} · {off ? `Express goes to ${EXPRESS_CITIES.join(", ")}` : o.note}
+                    {o.eta} · {off ? `Express goes to ${settings.expressCities.join(", ")}` : o.note}
                   </span>
                 </Choice>
               );
@@ -262,29 +332,14 @@ export function CheckoutPage() {
 
         <Step n={4} title="Payment" hint="You pay when the parcel arrives, or by bank transfer. We never ask for card details.">
           <div className="grid gap-3" role="radiogroup" aria-label="Payment method">
-            {PAYMENT_METHODS.map((m) => (
+            {payments.map((m) => (
               <Choice key={m.id} name="payment" checked={payment === m.id} onChange={() => setPayment(m.id)} title={m.label} meta={m.id === "cod" ? <Banknote className="h-4 w-4" aria-hidden="true" /> : undefined}>
                 <span className="micro mt-1 block !text-[0.88rem]">{m.blurb}</span>
                 {payment === m.id && <span className="micro mt-2 block !text-[0.88rem] text-fg">{m.detail}</span>}
               </Choice>
             ))}
           </div>
-          {bank && (
-            <div className="mt-4 rounded-2xl bg-paper-deep/70 p-5 ring-1 ring-fg/5">
-              <p className="eyebrow text-muted">Transfer to</p>
-              <dl className="mt-3 grid gap-2 text-[0.92rem] sm:grid-cols-[8rem_1fr]">
-                <dt className="text-muted">Bank</dt>
-                <dd>{STORE.bank.bankName}</dd>
-                <dt className="text-muted">Account title</dt>
-                <dd>{STORE.bank.accountTitle}</dd>
-                <dt className="text-muted">Account number</dt>
-                <dd className="tnum">{STORE.bank.accountNumber}</dd>
-                <dt className="text-muted">IBAN</dt>
-                <dd className="tnum">{STORE.bank.iban}</dd>
-              </dl>
-              <p className="micro mt-3">These are placeholder details for the demo. Use your order number as the payment reference.</p>
-            </div>
-          )}
+          {bank && <p className="micro mt-4">You will see the bank account details on the next page, with your order number to use as the payment reference.</p>}
         </Step>
 
         <Step n={5} title="Billing and notes">
@@ -357,8 +412,8 @@ export function CheckoutPage() {
         {giftWrap && <p className="micro">Gift wrapped{giftNote.trim() ? " with your note" : ""}.</p>}
         <TotalsList pricing={pricing} />
         <div className="grid gap-3">
-          <SubmitButton busy={busy} className="btn-flag w-full">
-            {busy ? "Placing your order" : `Place order · ${formatPKR(pricing.total)}`}
+          <SubmitButton busy={sending} className="btn-flag w-full">
+            {sending ? "Placing your order" : `Place order · ${formatPKR(pricing.total)}`}
           </SubmitButton>
           <p className="micro text-center">{payment === "cod" ? "You pay in cash when it arrives." : "You will see the transfer details on the next page."}</p>
         </div>

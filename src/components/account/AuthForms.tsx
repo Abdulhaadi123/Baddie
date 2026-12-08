@@ -1,100 +1,36 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { CircleCheck, Info, LogOut } from "lucide-react";
+import { useActionState, useState } from "react";
+import { CircleCheck, MailCheck } from "lucide-react";
+import { forgotPasswordAction, loginAction, registerAction, resetPasswordAction, verifyEmailAction } from "@/app/(store)/account/auth-actions";
 import { TLink } from "@/components/shell/Transition";
-import { CheckField, Field, Notice, SubmitButton } from "@/components/ui/Form";
-import { isEmail, isPhone, normalizePhone, safeNext } from "@/lib/validation";
-import { MIN_PASSWORD, useAccountStore, useProfile } from "@/store/useAccountStore";
-import { useUIStore } from "@/store/useUIStore";
-import { AuthHeading } from "./AuthShell";
-import { PasswordField, PasswordMeter } from "./PasswordField";
+import { Notice } from "@/components/ui/Form";
+import type { FormState } from "@/lib/form-state";
+import { MIN_CUSTOMER_PASSWORD } from "@/lib/password-rules";
+import { AuthHeading } from "./AuthHeading";
+import { PasswordMeter } from "./PasswordField";
+import { CheckBox, PasswordField, ShopForm, ShopFormView, SubmitBar, TextField } from "./ShopForm";
 
-const DemoNote = () => (
-  <Notice tone="info" className="mb-7 flex gap-3">
-    <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-    <span>Demo accounts are kept in this browser only. Nothing is sent to a server, and no email is delivered.</span>
-  </Notice>
-);
+const withNext = (path: string, next: string) => (next && next !== "/account" ? `${path}?next=${encodeURIComponent(next)}` : path);
 
-/** Shown instead of a form when someone who is already signed in lands on login or sign-up. */
-function SignedIn({ next }: { next: string }) {
-  const profile = useProfile();
-  const logout = useAccountStore((s) => s.logout);
-  const router = useRouter();
-  return (
-    <div>
-      <AuthHeading title={<>You are <em>signed in</em></>} text={profile ? `Logged in as ${profile.email}.` : undefined} />
-      <div className="flex flex-wrap gap-3">
-        <button type="button" className="btn btn-solid btn-lg" onClick={() => router.push(next)}>
-          Continue
-        </button>
-        <button type="button" className="btn btn-ghost btn-lg" onClick={logout}>
-          <LogOut className="h-4 w-4" aria-hidden="true" /> Log out
-        </button>
-      </div>
-    </div>
-  );
-}
-
-export function LoginForm() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const next = safeNext(params.get("next"));
-  const profile = useProfile();
-  const login = useAccountStore((s) => s.login);
-  const pushToast = useUIStore((s) => s.pushToast);
-  const [email, setEmail] = useState(params.get("email") ?? "");
-  const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
-  const [formError, setFormError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const submitting = useRef(false);
-
-  if (profile && !submitting.current) return <SignedIn next={next} />;
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const next_: typeof errors = {};
-    if (!isEmail(email)) next_.email = "Enter the email you signed up with.";
-    if (!password) next_.password = "Enter your password.";
-    setErrors(next_);
-    setFormError("");
-    if (next_.email || next_.password) return;
-    setBusy(true);
-    submitting.current = true;
-    const res = await login(email, password);
-    if (res.ok) {
-      pushToast("Welcome back", { tone: "success" });
-      router.replace(next);
-      return;
-    }
-    submitting.current = false;
-    setFormError(res.error);
-    setBusy(false);
-  };
-
+export function LoginForm({ next, email }: { next: string; email?: string }) {
   return (
     <div>
       <AuthHeading title={<>Welcome <em>back</em></>} text="Log in to see your orders, addresses and wishlist." />
-      <DemoNote />
-      <form onSubmit={submit} noValidate className="grid gap-5">
-        {formError && <Notice tone="error">{formError}</Notice>}
-        <Field label="Email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
-        <PasswordField label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
+      <ShopForm action={loginAction}>
+        <input type="hidden" name="next" value={next} />
+        <TextField label="Email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} defaultValue={email ?? ""} required />
+        <PasswordField label="Password" name="password" autoComplete="current-password" required />
         <div className="-mt-1 text-right">
-          <TLink href={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`} className="text-[0.9rem] underline underline-offset-4 hover:text-flag">
+          <TLink href="/forgot-password" className="text-[0.9rem] underline underline-offset-4 hover:text-flag">
             Forgot your password?
           </TLink>
         </div>
-        <SubmitButton busy={busy} className="w-full">
-          Log in
-        </SubmitButton>
-      </form>
+        <SubmitBar className="w-full">Log in</SubmitBar>
+      </ShopForm>
       <p className="mt-7 text-center text-[0.95rem] text-muted">
         New to BADDIE?{" "}
-        <TLink href={`/register${params.get("next") ? `?next=${encodeURIComponent(params.get("next") ?? "")}` : ""}`} className="font-semibold text-fg underline underline-offset-4">
+        <TLink href={withNext("/register", next)} className="font-semibold text-fg underline underline-offset-4">
           Create an account
         </TLink>
       </p>
@@ -102,96 +38,61 @@ export function LoginForm() {
   );
 }
 
-export function RegisterForm() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const next = safeNext(params.get("next"));
-  const profile = useProfile();
-  const register = useAccountStore((s) => s.register);
-  const pushToast = useUIStore((s) => s.pushToast);
-  const [name, setName] = useState(params.get("name") ?? "");
-  const [email, setEmail] = useState(params.get("email") ?? "");
-  const [phone, setPhone] = useState(params.get("phone") ?? "");
-  const [password, setPassword] = useState("");
-  const [news, setNews] = useState(false);
-  const [terms, setTerms] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const submitting = useRef(false);
+/** A new-password field with the strength meter. The server enforces the rules; the meter only nudges. */
+function NewPassword({ name = "password", label = "Password" }: { name?: string; label?: string }) {
+  const [value, setValue] = useState("");
+  return (
+    <>
+      <PasswordField
+        label={label}
+        name={name}
+        autoComplete="new-password"
+        hint={`At least ${MIN_CUSTOMER_PASSWORD} characters. A few unrelated words make a strong one.`}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        required
+        minLength={MIN_CUSTOMER_PASSWORD}
+      />
+      <PasswordMeter value={value} />
+    </>
+  );
+}
 
-  if (profile && !submitting.current) return <SignedIn next={next} />;
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const err: Record<string, string> = {};
-    if (name.trim().length < 2) err.name = "Enter your name.";
-    if (!isEmail(email)) err.email = "Enter a valid email, like you@example.com.";
-    if (phone.trim() && !isPhone(phone)) err.phone = "Enter a phone number like 0300 1234567, or leave it empty.";
-    if (password.length < MIN_PASSWORD) err.password = `Use at least ${MIN_PASSWORD} characters.`;
-    if (!terms) err.terms = "Please accept the terms to continue.";
-    setErrors(err);
-    setFormError("");
-    if (Object.keys(err).length) return;
-    setBusy(true);
-    submitting.current = true;
-    const res = await register({ name, email, phone: phone.trim() ? normalizePhone(phone) : "", password, newsletter: news });
-    if (res.ok) {
-      pushToast(`Welcome to BADDIE, ${name.trim().split(/\s+/)[0]}`, { tone: "success" });
-      router.replace(next);
-      return;
-    }
-    submitting.current = false;
-    setFormError(res.error);
-    setBusy(false);
-  };
-
+export function RegisterForm({ next, prefill }: { next: string; prefill?: { name: string; email: string; phone: string } }) {
   return (
     <div>
       <AuthHeading title={<>Create your <em>account</em></>} text="It takes under a minute. Checkout gets quicker, and your orders stay in one place." />
-      <DemoNote />
-      <form onSubmit={submit} noValidate className="grid gap-5">
-        {formError && <Notice tone="error">{formError}</Notice>}
-        <Field label="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} />
+      <ShopForm action={registerAction}>
+        <input type="hidden" name="next" value={next} />
+        <TextField label="Full name" name="name" autoComplete="name" defaultValue={prefill?.name ?? ""} required />
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
-          <Field label="Phone" optional type="tel" inputMode="tel" autoComplete="tel" placeholder="0300 1234567" value={phone} onChange={(e) => setPhone(e.target.value)} error={errors.phone} />
+          <TextField label="Email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} defaultValue={prefill?.email ?? ""} required />
+          <TextField label="Phone" name="phone" optional type="tel" inputMode="tel" autoComplete="tel" placeholder="0300 1234567" defaultValue={prefill?.phone ?? ""} />
         </div>
-        <PasswordField label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} hint={`At least ${MIN_PASSWORD} characters.`} />
-        <PasswordMeter value={password} />
+        <NewPassword />
         <div className="grid gap-3.5">
-          <CheckField checked={news} onChange={(e) => setNews(e.target.checked)} label="Send me new launches and offers" hint="Optional. Unsubscribe whenever you like." />
-          <div>
-            <CheckField
-              checked={terms}
-              onChange={(e) => setTerms(e.target.checked)}
-              label={
-                <>
-                  I agree to the{" "}
-                  <TLink href="/terms" className="underline underline-offset-4">
-                    terms
-                  </TLink>{" "}
-                  and{" "}
-                  <TLink href="/privacy" className="underline underline-offset-4">
-                    privacy policy
-                  </TLink>
-                </>
-              }
-            />
-            {errors.terms && (
-              <p role="alert" className="field-error">
-                {errors.terms}
-              </p>
-            )}
-          </div>
+          <CheckBox name="newsletter" label="Send me new launches and offers" hint="Optional. Unsubscribe whenever you like." />
+          <CheckBox
+            name="terms"
+            label={
+              <>
+                I agree to the{" "}
+                <TLink href="/terms" className="underline underline-offset-4">
+                  terms
+                </TLink>{" "}
+                and{" "}
+                <TLink href="/privacy" className="underline underline-offset-4">
+                  privacy policy
+                </TLink>
+              </>
+            }
+          />
         </div>
-        <SubmitButton busy={busy} className="w-full">
-          Create account
-        </SubmitButton>
-      </form>
+        <SubmitBar className="w-full">Create account</SubmitBar>
+      </ShopForm>
       <p className="mt-7 text-center text-[0.95rem] text-muted">
         Already have one?{" "}
-        <TLink href={`/login${params.get("next") ? `?next=${encodeURIComponent(params.get("next") ?? "")}` : ""}`} className="font-semibold text-fg underline underline-offset-4">
+        <TLink href={withNext("/login", next)} className="font-semibold text-fg underline underline-offset-4">
           Log in
         </TLink>
       </p>
@@ -199,70 +100,83 @@ export function RegisterForm() {
   );
 }
 
-export function ForgotForm() {
-  const params = useSearchParams();
-  const reset = useAccountStore((s) => s.resetPassword);
-  const [email, setEmail] = useState(params.get("email") ?? "");
-  const [password, setPassword] = useState("");
-  const [again, setAgain] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const err: Record<string, string> = {};
-    if (!isEmail(email)) err.email = "Enter the email on your account.";
-    if (password.length < MIN_PASSWORD) err.password = `Use at least ${MIN_PASSWORD} characters.`;
-    else if (again !== password) err.again = "The two passwords do not match.";
-    setErrors(err);
-    setFormError("");
-    if (Object.keys(err).length) return;
-    setBusy(true);
-    const res = await reset(email, password);
-    setBusy(false);
-    if (res.ok) setDone(true);
-    else setFormError(res.error);
-  };
-
-  if (done) {
+export function ForgotForm({ email }: { email?: string }) {
+  const [state, action, pending] = useActionState(forgotPasswordAction, {} as FormState);
+  if (state.ok) {
     return (
       <div>
         <span className="grid h-14 w-14 place-items-center rounded-full bg-ok/15 text-ok">
-          <CircleCheck className="h-7 w-7" aria-hidden="true" />
+          <MailCheck className="h-7 w-7" aria-hidden="true" />
         </span>
-        <AuthHeading title={<>Password <em>updated</em></>} text="You can log in with your new password now." />
-        <TLink href={`/login?email=${encodeURIComponent(email.trim())}`} className="btn btn-solid btn-lg">
-          Go to log in
+        <AuthHeading title={<>Check your <em>inbox</em></>} text={state.message} />
+        <TLink href="/login" className="btn btn-solid btn-lg">
+          Back to log in
         </TLink>
       </div>
     );
   }
-
   return (
     <div>
-      <AuthHeading title={<>Reset your <em>password</em></>} text="Enter the email on your account and choose a new password." />
-      <Notice tone="info" className="mb-7 flex gap-3">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>Demo store: there is no email service, so you set the new password right here. A live store would email you a reset link instead.</span>
-      </Notice>
-      <form onSubmit={submit} noValidate className="grid gap-5">
-        {formError && <Notice tone="error">{formError}</Notice>}
-        <Field label="Email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
-        <PasswordField label="New password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} hint={`At least ${MIN_PASSWORD} characters.`} />
-        <PasswordMeter value={password} />
-        <PasswordField label="Repeat the new password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} error={errors.again} />
-        <SubmitButton busy={busy} className="w-full">
-          Update password
-        </SubmitButton>
-      </form>
+      <AuthHeading title={<>Reset your <em>password</em></>} text="Enter the email on your account and we will send you a link to choose a new password." />
+      <ShopFormView state={state} action={action} pending={pending}>
+        <TextField label="Email" name="email" type="email" inputMode="email" autoCapitalize="none" autoComplete="email" spellCheck={false} defaultValue={email ?? ""} required />
+        <SubmitBar className="w-full">Send me the link</SubmitBar>
+      </ShopFormView>
       <p className="mt-7 text-center text-[0.95rem] text-muted">
         Remembered it?{" "}
         <TLink href="/login" className="font-semibold text-fg underline underline-offset-4">
           Back to log in
         </TLink>
       </p>
+    </div>
+  );
+}
+
+export function ResetForm({ token }: { token: string }) {
+  return (
+    <div>
+      <AuthHeading title={<>Choose a new <em>password</em></>} text="Once it is saved, every device that was logged in to your account is logged out." />
+      <ShopForm action={resetPasswordAction}>
+        <input type="hidden" name="token" value={token} />
+        <NewPassword name="password" label="New password" />
+        <PasswordField label="Repeat the new password" name="again" autoComplete="new-password" required />
+        <SubmitBar className="w-full">Save new password</SubmitBar>
+      </ShopForm>
+    </div>
+  );
+}
+
+/** The emailed link only opens this page; confirming is a button press, so a mail scanner that follows links cannot use the link up. */
+export function VerifyEmailForm({ token }: { token: string }) {
+  const [state, action, pending] = useActionState(verifyEmailAction, {} as FormState);
+  if (state.ok) {
+    return (
+      <div>
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-ok/15 text-ok">
+          <CircleCheck className="h-7 w-7" aria-hidden="true" />
+        </span>
+        <AuthHeading title={<>Email <em>confirmed</em></>} text={state.data?.email ? `${state.data.email} is now confirmed. Your orders placed with it show up in your account.` : state.message} />
+        <TLink href="/account" className="btn btn-solid btn-lg">
+          Go to my account
+        </TLink>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <AuthHeading title={<>Confirm your <em>email</em></>} text="One tap and we know it is really you. Orders you placed as a guest with this email will appear in your account." />
+      {state.error && (
+        <Notice tone="error" className="mb-6">
+          {state.error}
+        </Notice>
+      )}
+      <form action={action}>
+        <input type="hidden" name="token" value={token} />
+        <button type="submit" disabled={pending} className="btn btn-solid btn-lg">
+          {pending && <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-current/30 border-t-current" />}
+          Confirm my email
+        </button>
+      </form>
     </div>
   );
 }

@@ -21,7 +21,8 @@ interface Props {
 }
 
 /**
- * The picture of a fragrance: its studio render, or (if that file is missing) a vector drawing from the same spec.
+ * The picture of a fragrance: its studio render, or (if there is none yet, or the file is missing) a vector drawing from
+ * the same spec. A product added in the admin panel starts without a picture, so an empty `src` is normal, not an error.
  * The parent supplies the frame; this fills it.
  */
 export function ProductImage({ product, image, sizes = "(min-width: 1024px) 28vw, 70vw", priority, className, fit = "contain", eager }: Props) {
@@ -35,7 +36,7 @@ export function ProductImage({ product, image, sizes = "(min-width: 1024px) 28vw
     if (el && el.complete && el.naturalWidth === 0) setFailed(true);
   }, []);
 
-  if (failed) return <VialArt spec={product.vial} className={cn("absolute inset-0", className)} />;
+  if (failed || !img?.src) return <VialArt spec={product.vial} className={cn("absolute inset-0", className)} />;
   return (
     <Image
       ref={ref}

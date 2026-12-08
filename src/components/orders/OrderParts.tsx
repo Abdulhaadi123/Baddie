@@ -1,15 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Check, X } from "lucide-react";
+import { cancelOrderAction } from "@/app/(store)/track-order/actions";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { Price } from "@/components/product/Price";
 import { ProductImage } from "@/components/product/ProductImage";
 import { TLink } from "@/components/shell/Transition";
-import { PRODUCT_BY_ID } from "@/data/catalog";
-import { cancelOrder } from "@/lib/commerce/cancel";
-import { ORDER_STATUSES, isCancellable, paymentLabel, paymentMethodLabel, statusLabel, type Order, type OrderStatus } from "@/lib/commerce/orders";
+import { ORDER_STATUSES, isCancellable, paymentLabel, statusLabel, type Order, type OrderStatus } from "@/lib/commerce/orders";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatPKR } from "@/lib/format";
+import { paymentMethodLabel } from "@/lib/store-settings";
 import { useUIStore } from "@/store/useUIStore";
 
 export function StatusPill({ status, className }: { status: OrderStatus; className?: string }) {
@@ -39,9 +40,10 @@ export function OrderTimeline({ order }: { order: Order }) {
       {ORDER_STATUSES.map((s, i) => {
         const done = i < current || (i === current && order.status === "delivered");
         const active = i === current && !done;
+        const isCurrent = i === current; // the last step stays "current" once delivered, so assistive tech announces where the order is
         const at = order.timeline.find((t) => t.status === s.id)?.at;
         return (
-          <li key={s.id} className="relative flex gap-4 pb-7 last:pb-0" aria-current={active ? "step" : undefined}>
+          <li key={s.id} className="relative flex gap-4 pb-7 last:pb-0" aria-current={isCurrent ? "step" : undefined}>
             {i < ORDER_STATUSES.length - 1 && <span aria-hidden="true" className={cn("absolute left-[0.95rem] top-9 h-[calc(100%-2.25rem)] w-0.5", i < current ? "bg-fg" : "bg-fg/15")} />}
             <span className={cn("relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full ring-2 transition-colors", done ? "bg-fg text-bg ring-fg" : active ? "bg-flag text-white ring-flag" : "bg-surface text-muted ring-fg/20")}>
               {done ? <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /> : <span className="tnum text-[0.75rem] font-bold">{i + 1}</span>}
@@ -59,10 +61,11 @@ export function OrderTimeline({ order }: { order: Order }) {
 }
 
 export function OrderItems({ order }: { order: Order }) {
+  const { byId } = useCatalog();
   return (
     <ul className="grid gap-3.5">
       {order.items.map((it) => {
-        const p = PRODUCT_BY_ID[it.productId];
+        const p = byId.get(it.productId);
         return (
           <li key={`${it.productId}-${it.variantLabel ?? ""}`} className="grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-3.5">
             <span className="relative block aspect-[3/4] overflow-hidden rounded-xl" style={{ background: p?.wash ?? "var(--surface-2)" }}>
@@ -128,6 +131,7 @@ function AddressBlock({ title, a }: { title: string; a: Order["shipping"] }) {
 
 /** Where it goes, how it is paid and how it travels. */
 export function OrderDetails({ order }: { order: Order }) {
+  const { settings } = useCatalog();
   return (
     <div className="grid gap-6 sm:grid-cols-2">
       <AddressBlock title="Delivery address" a={order.shipping} />
@@ -142,7 +146,7 @@ export function OrderDetails({ order }: { order: Order }) {
       <div>
         <p className="eyebrow text-muted">Payment</p>
         <p className="mt-2 text-[0.95rem]">
-          {paymentMethodLabel(order.paymentMethod)}
+          {paymentMethodLabel(settings, order.paymentMethod)}
           <br />
           <span className="text-muted">{paymentLabel(order.paymentStatus)}</span>
         </p>
@@ -171,9 +175,15 @@ export function OrderDetails({ order }: { order: Order }) {
   );
 }
 
-/** Cancel with a short "are you sure". Only shown while the order is still in the cancellable window. */
-export function CancelOrder({ order, className }: { order: Order; className?: string }) {
+/**
+ * Cancel with a short "are you sure". Only shown while the order is still in the cancellable window. The server decides:
+ * `token` is the signed link this browser was given for the order (confirmation page, tracking result); without one the
+ * signed-in session is used. `onCancelled` receives the updated order so the screen can show it straight away.
+ */
+export function CancelOrder({ order, token = null, onCancelled, className }: { order: Order; token?: string | null; onCancelled?: (order: Order) => void; className?: string }) {
   const [asking, setAsking] = useState(false);
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
   const pushToast = useUIStore((s) => s.pushToast);
   if (!isCancellable(order)) return null;
   if (!asking) {
@@ -183,23 +193,32 @@ export function CancelOrder({ order, className }: { order: Order; className?: st
       </button>
     );
   }
+  const confirm = () =>
+    start(async () => {
+      setError("");
+      const result = await cancelOrderAction(order.number, token).catch(() => null);
+      if (result?.ok) {
+        pushToast(`Order ${order.number} cancelled`, { tone: "info" });
+        setAsking(false);
+        onCancelled?.(result.order);
+      } else {
+        setError(result?.error ?? "We could not reach the server. Please try again.");
+      }
+    });
   return (
     <div role="alertdialog" aria-label={`Cancel order ${order.number}`} className={cn("rounded-2xl bg-flag/[0.07] p-4 text-[0.92rem]", className)}>
       <p className="font-display font-bold">Cancel order {order.number}?</p>
       <p className="mt-1 text-muted">Nothing has been boxed yet, so it is free to cancel. The fragrances go back on the shelf.</p>
+      {error && (
+        <p role="alert" className="mt-2 font-semibold text-accent-text">
+          {error}
+        </p>
+      )}
       <div className="mt-3.5 flex flex-wrap gap-2.5">
-        <button
-          type="button"
-          className="btn btn-flag btn-sm"
-          onClick={() => {
-            if (cancelOrder(order)) pushToast(`Order ${order.number} cancelled`, { tone: "info" });
-            else pushToast("This order has already been boxed, so it can no longer be cancelled.", { tone: "error" });
-            setAsking(false);
-          }}
-        >
-          Yes, cancel it
+        <button type="button" className="btn btn-flag btn-sm" onClick={confirm} disabled={pending}>
+          {pending ? "Cancelling…" : "Yes, cancel it"}
         </button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAsking(false)}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAsking(false)} disabled={pending}>
           Keep my order
         </button>
       </div>

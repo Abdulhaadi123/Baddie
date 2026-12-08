@@ -1,20 +1,22 @@
 import { ArrowRight } from "lucide-react";
-import { COLLECTIONS, PRODUCT_BY_ID } from "@/data/catalog";
+import { getCatalogApi } from "@/server/web/catalog";
 import { ProductImage } from "@/components/product/ProductImage";
 import { TLink } from "@/components/shell/Transition";
 import { ArrowLink, SectionTitle } from "@/components/ui/SectionTitle";
 
 /** Featured collections: curated groups with three products from each. */
-export function CollectionsBlock() {
-  const featured = COLLECTIONS.slice(0, 3);
-  const more = COLLECTIONS.slice(3, 8);
+export async function CollectionsBlock() {
+  const catalog = await getCatalogApi();
+  const featured = catalog.collections.slice(0, 3);
+  const more = catalog.collections.slice(3, 8);
+  if (featured.length === 0) return null;
   return (
     <section className="theme-bone section-y-sm" aria-labelledby="collections-title">
       <div className="page-container">
         <SectionTitle eyebrow="Featured collections" id="collections-title" title="Hand-picked, by mood and moment" actions={<ArrowLink href="/collections">All collections</ArrowLink>} />
         <ul className="mt-12 grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-3">
           {featured.map((c) => {
-            const items = c.productIds.map((id) => PRODUCT_BY_ID[id]).filter(Boolean).slice(0, 3);
+            const items = catalog.pick(c.productIds).slice(0, 3);
             return (
               <li key={c.id}>
                 <TLink href={`/collections/${c.id}`} className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] p-7 shadow-paper ring-1 ring-fg/5 transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:shadow-lift sm:rounded-[2rem] sm:p-9" style={{ background: c.wash }}>
@@ -38,6 +40,7 @@ export function CollectionsBlock() {
             );
           })}
         </ul>
+        {more.length > 0 && (
         <ul className="no-scrollbar -mx-[var(--gutter)] mt-5 flex gap-3 overflow-x-auto px-[var(--gutter)] pb-1 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0">
           {more.map((c) => (
             <li key={c.id} className="shrink-0 lg:shrink">
@@ -51,6 +54,7 @@ export function CollectionsBlock() {
             </li>
           ))}
         </ul>
+        )}
       </div>
     </section>
   );

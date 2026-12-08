@@ -3,16 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Banknote, Gift, MessageCircle, Package, RotateCcw, Truck } from "lucide-react";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { TLink } from "@/components/shell/Transition";
 import { Accordion } from "@/components/ui/Accordion";
 import { Notice } from "@/components/ui/Form";
 import { FAMILIES, INTENSITY_LABEL, MOODS, discountPercent, unitPrice, type ProductDetail } from "@/data/catalog";
-import { DELIVERY_OPTIONS, STORE, whatsappLink } from "@/data/store";
 import { cn } from "@/lib/cn";
 import { MAX_QTY } from "@/lib/commerce/pricing";
 import { useLiveProduct } from "@/lib/commerce/live";
 import { useAddToBag } from "@/lib/commerce/useAddToBag";
 import { formatPKR } from "@/lib/format";
+import { deliveryOptions, whatsappLink } from "@/lib/store-settings";
 import { useRecentStore } from "@/store/useShopperStore";
 import { Price } from "./Price";
 import { ProductGallery } from "./ProductGallery";
@@ -79,8 +80,11 @@ export function ProductHero({ detail }: { detail: ProductDetail }) {
   const family = FAMILIES.find((f) => f.id === detail.families[0]);
   const moods = MOODS.filter((m) => detail.moods.includes(m.id));
   const isSet = detail.kind !== "fragrance";
-  const wa = whatsappLink(`Hello BADDIE, I have a question about ${detail.name}.`);
-  const express = DELIVERY_OPTIONS.find((d) => d.id === "express");
+  const { settings } = useCatalog();
+  const wa = whatsappLink(settings, `Hello ${settings.name}, I have a question about ${detail.name}.`);
+  const deliveries = deliveryOptions(settings);
+  const standard = deliveries.find((d) => d.id === "standard") ?? deliveries[0];
+  const express = deliveries.find((d) => d.id === "express");
 
   const onAdd = () => add(detail.id, { variantId, quantity: qty });
   const onBuy = () => {
@@ -98,7 +102,7 @@ export function ProductHero({ detail }: { detail: ProductDetail }) {
           {isSet ? (detail.kind === "gift-set" ? "Gift set" : "Discovery set") : `${family?.name ?? "Fragrance"} · ${detail.concentration}`}
         </p>
         <h1 className="display-lg mt-5">{detail.name}</h1>
-        <p className="voice mt-3 text-[1.5rem] leading-snug text-muted">{detail.tagline}</p>
+        {detail.tagline && <p className="voice mt-3 text-[1.5rem] leading-snug text-muted">{detail.tagline}</p>}
 
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
           <Price price={unit} compareAt={compareAt} size="lg" className="font-bold" />
@@ -109,9 +113,9 @@ export function ProductHero({ detail }: { detail: ProductDetail }) {
           <p className="micro mt-2">Worth {formatPKR(detail.bundleValue)} bought separately. You save {formatPKR(detail.bundleValue - unit)}.</p>
         )}
 
-        <p className="lead mt-6 max-w-[52ch]">{detail.description}</p>
+        {detail.description && <p className="lead mt-6 max-w-[52ch]">{detail.description}</p>}
 
-        <dl className="mt-7 grid grid-cols-3 gap-3">
+        <dl className="mt-7 grid gap-3" style={{ gridTemplateColumns: `repeat(${isSet ? 3 : 1 + (detail.longevity ? 1 : 0) + (detail.sillage ? 1 : 0)}, minmax(0, 1fr))` }}>
           {isSet ? (
             <>
               <Stat label="Inside">{detail.contains?.reduce((n, c) => n + c.qty, 0) ?? 0} fragrances</Stat>
@@ -120,8 +124,8 @@ export function ProductHero({ detail }: { detail: ProductDetail }) {
             </>
           ) : (
             <>
-              <Stat label="Lasts">{detail.longevity}</Stat>
-              <Stat label="Sillage">{detail.sillage}</Stat>
+              {detail.longevity && <Stat label="Lasts">{detail.longevity}</Stat>}
+              {detail.sillage && <Stat label="Sillage">{detail.sillage}</Stat>}
               <Stat label="Intensity">
                 {INTENSITY_LABEL[detail.intensity]}
                 <Dots n={detail.intensity} />
@@ -185,8 +189,8 @@ export function ProductHero({ detail }: { detail: ProductDetail }) {
           <li className="flex gap-3.5">
             <Truck className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <div>
-              <p className="text-[0.92rem] font-semibold leading-tight">Free delivery over {formatPKR(STORE.freeShippingThreshold)}</p>
-              <p className="micro mt-1">{DELIVERY_OPTIONS[0].eta}{express ? `, or ${express.eta} express in major cities` : ""}</p>
+              <p className="text-[0.92rem] font-semibold leading-tight">{settings.freeShippingThreshold > 0 ? `Free delivery over ${formatPKR(settings.freeShippingThreshold)}` : "Delivery across Pakistan"}</p>
+              <p className="micro mt-1">{standard?.eta}{express ? `, or ${express.eta} express in major cities` : ""}</p>
             </div>
           </li>
           <li className="flex gap-3.5">
@@ -199,7 +203,7 @@ export function ProductHero({ detail }: { detail: ProductDetail }) {
           <li className="flex gap-3.5">
             <RotateCcw className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <div>
-              <p className="text-[0.92rem] font-semibold leading-tight">{STORE.returnWindowDays}-day returns</p>
+              <p className="text-[0.92rem] font-semibold leading-tight">{settings.returnWindowDays}-day returns</p>
               <p className="micro mt-1">On unopened, unused items</p>
             </div>
           </li>
@@ -244,25 +248,28 @@ export function ProductHero({ detail }: { detail: ProductDetail }) {
               ))}
             </ul>
           </Accordion>
-          <Accordion title="How to wear it">
-            <ul className="grid gap-2.5 text-[0.95rem]">
-              {detail.howToWear.map((h) => (
-                <li key={h} className="flex gap-3">
-                  <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-flag" />
-                  {h}
-                </li>
-              ))}
-            </ul>
-            <p className="micro mt-4">{detail.care}</p>
+          <Accordion title={detail.howToWear.length ? "How to wear it" : "Care"}>
+            {detail.howToWear.length > 0 && (
+              <ul className="grid gap-2.5 text-[0.95rem]">
+                {detail.howToWear.map((h) => (
+                  <li key={h} className="flex gap-3">
+                    <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-flag" />
+                    {h}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className={detail.howToWear.length ? "micro mt-4" : "text-[0.95rem]"}>{detail.care}</p>
           </Accordion>
           <Accordion title="Delivery and returns">
             <div className="grid gap-3 text-[0.95rem] leading-relaxed">
               <p>
-                Standard delivery takes {DELIVERY_OPTIONS[0].eta.toLowerCase()} and costs {formatPKR(DELIVERY_OPTIONS[0].fee)}, or nothing on orders of {formatPKR(STORE.freeShippingThreshold)} or more.
+                {standard ? `Standard delivery takes ${standard.eta.toLowerCase()} and costs ${formatPKR(standard.fee)}` : "Delivery is arranged at checkout"}
+                {standard && settings.freeShippingThreshold > 0 ? `, or nothing on orders of ${formatPKR(settings.freeShippingThreshold)} or more.` : "."}
                 {express ? ` Express (${express.eta.toLowerCase()}, ${formatPKR(express.fee)}) is available in ${express.note?.toLowerCase() ?? "major cities"}.` : ""}
               </p>
               <p>
-                Changed your mind? Unopened, unused items can be returned within {STORE.returnWindowDays} days of delivery.{" "}
+                Changed your mind? Unopened, unused items can be returned within {settings.returnWindowDays} days of delivery.{" "}
                 <TLink href="/returns" className="font-semibold underline underline-offset-4">
                   Read the returns policy
                 </TLink>

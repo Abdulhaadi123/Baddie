@@ -2,17 +2,17 @@
 
 import { useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
-import { newsletterService } from "@/lib/services";
 
 type Status = "idle" | "busy" | "done" | "error";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-/** One field, one button. Sign-ups are kept in this browser only until a mailing list is connected. */
+/** One field, one button. Sign-ups are saved to the shop's list (admin panel → Newsletter). */
 export function NewsletterForm({ id = "newsletter" }: { id?: string }) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
+  const [trap, setTrap] = useState("");
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,11 +23,16 @@ export function NewsletterForm({ id = "newsletter" }: { id?: string }) {
     }
     setStatus("busy");
     try {
-      await newsletterService.subscribe(email);
-      setStatus("done");
+      const res = await fetch("/api/newsletter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, source: id, website: trap }) });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; errors?: { email?: string } } | null;
+      if (res.ok && data?.ok) setStatus("done");
+      else {
+        setStatus("error");
+        setError(data?.errors?.email ?? data?.error ?? "Something went wrong. Please try again.");
+      }
     } catch {
       setStatus("error");
-      setError("Something went wrong. Please try again.");
+      setError("We could not reach the server. Please check your connection and try again.");
     }
   };
 
@@ -65,6 +70,13 @@ export function NewsletterForm({ id = "newsletter" }: { id?: string }) {
           {status === "busy" ? "Joining…" : "Join"}
           <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" aria-hidden="true" />
         </button>
+      </div>
+      {/* a field only bots fill in */}
+      <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+        <label>
+          Leave this empty
+          <input tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} />
+        </label>
       </div>
       {status === "error" && (
         <p id={`${id}-error`} role="alert" className="field-error">

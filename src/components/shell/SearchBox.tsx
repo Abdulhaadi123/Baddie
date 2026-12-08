@@ -46,7 +46,9 @@ export function SearchBox({ className, autoFocus = false, onDone }: { className?
   const options = useMemo<Option[]>(() => {
     const term = deferred.trim();
     if (!term) {
-      return POPULAR_SEARCHES.map((t) => ({ id: `t-${t}`, kind: "term" as const, href: `/shop?q=${encodeURIComponent(t)}`, label: t }));
+      // the best sellers' names first (so the suggestions follow what is actually on sale), then scent words
+      const names = catalog.filter((p) => p.isBestseller && p.stock > 0).sort((a, b) => b.popularity - a.popularity).slice(0, 2).map((p) => p.name);
+      return [...new Set([...names, ...POPULAR_SEARCHES])].map((t) => ({ id: `t-${t}`, kind: "term" as const, href: `/shop?q=${encodeURIComponent(t)}`, label: t }));
     }
     return [
       ...searchProducts(catalog, term, 5).map((p) => ({

@@ -3,6 +3,7 @@
 import { Heart } from "lucide-react";
 import { useHydrated } from "@/hooks/useHydrated";
 import { cn } from "@/lib/cn";
+import { useWishlistActions } from "@/components/shopper/ShopperProvider";
 import { useWishlistStore } from "@/store/useShopperStore";
 import { useUIStore } from "@/store/useUIStore";
 
@@ -10,7 +11,7 @@ import { useUIStore } from "@/store/useUIStore";
 export function WishlistButton({ productId, name, variant = "icon", className }: { productId: string; name: string; variant?: "icon" | "label"; className?: string }) {
   const hydrated = useHydrated();
   const saved = useWishlistStore((s) => hydrated && s.ids.includes(productId));
-  const toggle = useWishlistStore((s) => s.toggle);
+  const { toggle } = useWishlistActions();
   const pushToast = useUIStore((s) => s.pushToast);
 
   const onClick = (e: React.MouseEvent) => {

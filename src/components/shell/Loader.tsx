@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { BRAND } from "@/data/brand";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { useUIStore } from "@/store/useUIStore";
 
 /**
@@ -11,6 +11,7 @@ import { useUIStore } from "@/store/useUIStore";
  * never sees the loader at all, and it can be skipped with a click or any key.
  */
 export function Loader() {
+  const { settings } = useCatalog();
   const rootRef = useRef<HTMLDivElement>(null);
   const setIntroDone = useUIStore((s) => s.setIntroDone);
 
@@ -74,7 +75,7 @@ export function Loader() {
     <div ref={rootRef} className="intro-loader" role="presentation" aria-hidden="true">
       <div className="grid w-[min(78vw,46rem)] gap-6">
         <div className="flex items-end justify-between text-fg/60">
-          <span className="eyebrow">{BRAND.concentration}</span>
+          <span className="eyebrow">{settings.descriptor}</span>
           <span data-count className="eyebrow tnum">
             000
           </span>
@@ -82,7 +83,7 @@ export function Loader() {
         <Wordmark label={null} className="w-full text-fg" />
         <div data-rule className="h-px origin-left bg-flag" />
         <p data-tag className="eyebrow text-center text-fg/70">
-          {BRAND.tagline}
+          {settings.tagline}
         </p>
       </div>
     </div>

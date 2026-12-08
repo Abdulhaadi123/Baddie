@@ -12,9 +12,12 @@ const TIERS = [
  * for small spaces.
  */
 export function NotesPyramid({ notes, compact = false, className }: { notes: NotePyramid; compact?: boolean; className?: string }) {
+  // a layer nobody has filled in is left out; with no notes at all there is nothing to draw
+  const tiers = TIERS.filter((t) => notes[t.key].length > 0);
+  if (!tiers.length) return null;
   return (
     <dl className={cn("border-t border-line", className)}>
-      {TIERS.map((t) => (
+      {tiers.map((t) => (
         <div
           key={t.key}
           className={cn(
@@ -29,7 +32,12 @@ export function NotesPyramid({ notes, compact = false, className }: { notes: Not
           <dd className={cn("display-sm leading-snug", compact ? "!text-[1.1rem]" : "!text-[1.25rem]")}>
             {notes[t.key].map((n, i) => (
               <span key={n}>
-                {i > 0 && <span className="px-2 text-flag" aria-hidden="true">·</span>}
+                {/* a real space after the dot: it is where a long list may wrap, and it keeps the notes apart for a screen reader */}
+                {i > 0 && (
+                  <>
+                    <span className="px-1.5 text-flag" aria-hidden="true">·</span>{" "}
+                  </>
+                )}
                 {n}
               </span>
             ))}

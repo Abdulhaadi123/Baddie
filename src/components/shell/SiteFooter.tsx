@@ -3,9 +3,9 @@
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, Banknote, Landmark, Mail, MapPin, Phone, RotateCcw, Truck } from "lucide-react";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { BRAND, SOCIALS } from "@/data/brand";
-import { STORE, whatsappLink } from "@/data/store";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { formatPKR } from "@/lib/format";
+import { paymentOptions, socialLinks, whatsappLink } from "@/lib/store-settings";
 import { NewsletterForm } from "./NewsletterForm";
 import { TLink } from "./Transition";
 
@@ -19,17 +19,6 @@ const COLUMNS = [
       { href: "/shop?gender=unisex", label: "Unisex fragrances" },
       { href: "/shop?conc=edp", label: "Eau de Parfum" },
       { href: "/shop?conc=edt", label: "Eau de Toilette" },
-    ],
-  },
-  {
-    title: "Collections",
-    links: [
-      { href: "/collections/signature", label: "Signature Collection" },
-      { href: "/collections/luxury", label: "Luxury Collection" },
-      { href: "/collections/gift-sets", label: "Gift sets" },
-      { href: "/collections/discovery-sets", label: "Discovery sets" },
-      { href: "/collections/limited", label: "Limited edition" },
-      { href: "/collections", label: "All collections" },
     ],
   },
   {
@@ -56,24 +45,30 @@ const COLUMNS = [
   },
 ] as const;
 
-const PROMISES = [
-  { icon: Truck, label: `Free delivery over ${formatPKR(STORE.freeShippingThreshold)}` },
-  { icon: Banknote, label: "Cash on delivery" },
-  { icon: Landmark, label: "Bank transfer" },
-  { icon: RotateCcw, label: `${STORE.returnWindowDays}-day returns` },
-] as const;
 
 /** Quiet footer on checkout, full footer everywhere else. */
 export function SiteFooter() {
   const pathname = usePathname();
   const year = new Date().getFullYear();
-  const wa = whatsappLink();
-  const socials = SOCIALS.filter((s) => s.url);
+  const { settings, collections } = useCatalog();
+  const wa = whatsappLink(settings);
+  const socials = socialLinks(settings);
+  const promises = [
+    ...(settings.freeShippingThreshold > 0 ? [{ icon: Truck, label: `Free delivery over ${formatPKR(settings.freeShippingThreshold)}` }] : []),
+    ...paymentOptions(settings).map((m) => ({ icon: m.id === "cod" ? Banknote : Landmark, label: m.label })),
+    ...(settings.returnWindowDays > 0 ? [{ icon: RotateCcw, label: `${settings.returnWindowDays}-day returns` }] : []),
+  ].slice(0, 4);
+  // the collections column follows the catalogue: the first five collections, then the full list
+  const columns = [
+    COLUMNS[0],
+    { title: "Collections", links: [...collections.slice(0, 5).map((c) => ({ href: `/collections/${c.id}`, label: c.name })), { href: "/collections", label: "All collections" }] },
+    ...COLUMNS.slice(1),
+  ];
 
   const legal = (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="micro">
-        © {year} {STORE.name}. All rights reserved. Prices in PKR.
+        © {year} {settings.name}. All rights reserved. Prices in PKR.
       </p>
       <ul className="flex flex-wrap gap-x-6 gap-y-2">
         {[
@@ -104,7 +99,7 @@ export function SiteFooter() {
     <footer className="relative overflow-hidden rounded-t-[2.5rem] bg-surface-2 sm:rounded-t-[3rem]">
       {/* promise strip */}
       <ul className="page-container grid grid-cols-2 gap-3 pb-2 pt-10 lg:grid-cols-4">
-        {PROMISES.map(({ icon: Icon, label }) => (
+        {promises.map(({ icon: Icon, label }) => (
           <li key={label} className="flex items-center gap-3 rounded-full bg-white px-5 py-3.5 text-[0.9rem] font-semibold shadow-paper ring-1 ring-fg/5">
             <Icon className="h-[1.15rem] w-[1.15rem] shrink-0 text-flag" strokeWidth={1.7} aria-hidden="true" />
             {label}
@@ -128,8 +123,8 @@ export function SiteFooter() {
             <ul className="mt-9 grid gap-3 text-[0.92rem]">
               <li className="flex items-center gap-3">
                 <Mail className="h-4 w-4 text-muted" strokeWidth={1.5} aria-hidden="true" />
-                <a href={`mailto:${STORE.email}`} className="underline-offset-4 hover:underline">
-                  {STORE.email}
+                <a href={`mailto:${settings.email}`} className="underline-offset-4 hover:underline">
+                  {settings.email}
                 </a>
               </li>
               {wa && (
@@ -142,13 +137,13 @@ export function SiteFooter() {
               )}
               <li className="flex items-center gap-3 text-muted">
                 <MapPin className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                {STORE.hours}
+                {settings.hours}
               </li>
             </ul>
           </div>
 
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-8 gap-y-12 sm:grid-cols-4">
-            {COLUMNS.map((col) => (
+            {columns.map((col) => (
               <div key={col.title}>
                 <h3 className="eyebrow text-muted">{col.title}</h3>
                 <ul className="mt-5 grid gap-3">
@@ -166,12 +161,12 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-14 flex flex-wrap items-center justify-between gap-6 border-t border-line pt-8">
-          <p className="eyebrow text-muted">{BRAND.tagline}</p>
+          <p className="eyebrow text-muted">{settings.tagline}</p>
           {socials.length > 0 ? (
             <ul className="flex flex-wrap gap-x-6 gap-y-2">
               {socials.map((s) => (
                 <li key={s.id}>
-                  <a href={s.url!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full bg-white px-4 py-2 font-display text-sm font-bold shadow-paper transition-colors hover:bg-fg hover:text-bg">
+                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full bg-white px-4 py-2 font-display text-sm font-bold shadow-paper transition-colors hover:bg-fg hover:text-bg">
                     {s.label} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 </li>

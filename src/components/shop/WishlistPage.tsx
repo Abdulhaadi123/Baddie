@@ -10,6 +10,7 @@ import { useLiveProducts } from "@/lib/commerce/live";
 import { useAddToBag } from "@/lib/commerce/useAddToBag";
 import { plural } from "@/lib/format";
 import { useCartStore } from "@/store/useCartStore";
+import { useWishlistActions } from "@/components/shopper/ShopperProvider";
 import { useWishlistStore } from "@/store/useShopperStore";
 import { useUIStore } from "@/store/useUIStore";
 
@@ -17,7 +18,7 @@ import { useUIStore } from "@/store/useUIStore";
 export function WishlistPage() {
   const hydrated = useHydrated();
   const ids = useWishlistStore((s) => s.ids);
-  const clear = useWishlistStore((s) => s.clear);
+  const { clear } = useWishlistActions();
   const products = useLiveProducts(hydrated ? ids : []);
   const addToBag = useAddToBag();
   const setDrawerOpen = useCartStore((s) => s.setDrawerOpen);

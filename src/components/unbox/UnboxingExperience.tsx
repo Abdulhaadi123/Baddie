@@ -9,7 +9,8 @@ import { VialArt } from "@/components/product/VialArt";
 import { TLink } from "@/components/shell/Transition";
 import { LazyScene } from "@/components/three/LazyScene";
 import { STAGES, ZOOM_MAX, makeAnim, type UnboxAnim } from "@/components/three/unbox-state";
-import { HERO_PRODUCT, type ProductSummary } from "@/data/catalog";
+import type { ProductSummary } from "@/data/catalog";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { PHOTOS } from "@/data/photos";
 import { useInView } from "@/hooks/useInView";
 import { useReducedMotion } from "@/hooks/useMediaQuery";
@@ -46,14 +47,20 @@ const START: Record<number, Partial<UnboxAnim>> = {
 };
 
 interface Props {
-  /** the fragrance to unbox (Red Flag by default) */
+  /** the fragrance to unbox (the shop's hero product by default) */
   product?: ProductSummary;
   /** when given, the visitor can choose which flag to open before the box is opened */
   choices?: ProductSummary[];
   className?: string;
 }
 
-export function UnboxingExperience({ product: initial = HERO_PRODUCT, choices, className }: Props) {
+export function UnboxingExperience({ product, choices, className }: Props) {
+  const { hero } = useCatalog();
+  const start = product ?? hero;
+  return start ? <Film product={start} choices={choices} className={className} /> : null;
+}
+
+function Film({ product: initial, choices, className }: Omit<Props, "product"> & { product: ProductSummary }) {
   const [productId, setProductId] = useState(initial.id);
   const live = useLiveProduct(productId);
   const product = live ?? initial;

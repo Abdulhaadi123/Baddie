@@ -1,29 +1,40 @@
 import { ArrowRight, Box } from "lucide-react";
-import { FAMILIES, getProductDetail } from "@/data/catalog";
+import { FAMILIES } from "@/data/catalog/taxonomy";
+import type { LineId } from "@/data/catalog/taxonomy";
+import { topForLine } from "@/lib/commerce/picks";
 import { formatPKR } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { getCatalogApi, getDescriptions } from "@/server/web/catalog";
 import { ProductImage } from "@/components/product/ProductImage";
 import { Button } from "@/components/ui/Button";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { TLink } from "@/components/shell/Transition";
 
-const PICKS = [
-  { id: "red-flag", label: "The roll-on" },
-  { id: "velvet-riot", label: "The signature flacon" },
-  { id: "gilded-rebel", label: "The luxury extrait" },
-  { id: "citrus-riot", label: "The everyday eau de toilette" },
-] as const;
+/** One chapter per bottle design: the best-loved fragrance of each product line, whichever that is today. */
+const CHAPTERS: { line: LineId; label: string }[] = [
+  { line: "flag", label: "The roll-on" },
+  { line: "signature", label: "The signature flacon" },
+  { line: "luxury", label: "The luxury extrait" },
+  { line: "toilette", label: "The everyday eau de toilette" },
+];
+const COUNT_WORDS = ["", "One bottle", "Two bottles, two moods", "Three bottles, three moods", "Four bottles, four moods"];
 
 /** One fragrance per bottle design, each with its own chapter: the render, the story, the notes and two ways in (the page, or the 3D box). */
-export function PerfumeShowcase() {
+export async function PerfumeShowcase() {
+  const catalog = await getCatalogApi();
+  const picks = CHAPTERS.flatMap(({ line, label }) => {
+    const p = topForLine(catalog.products, line);
+    return p ? [{ p, label }] : [];
+  });
+  if (picks.length === 0) return null;
+  const descriptions = await getDescriptions(picks.map((x) => x.p.id));
   return (
     <section id="showcase" className="section-y-sm" aria-labelledby="showcase-title">
       <div className="page-container">
-        <SectionTitle eyebrow="Four bottles, four moods" id="showcase-title" title="Meet the house" intro="Every BADDIE fragrance has its own bottle, its own note pyramid and its own box. Start with one of these." />
+        <SectionTitle eyebrow={COUNT_WORDS[picks.length] ?? "Meet the bottles"} id="showcase-title" title="Meet the house" intro="Every BADDIE fragrance has its own bottle, its own note pyramid and its own box. Start with one of these." />
         <ol className="mt-14 flex flex-col gap-y-16 lg:gap-y-24">
-          {PICKS.map(({ id, label }, i) => {
-            const p = getProductDetail(id);
-            if (!p) return null;
+          {picks.map(({ p, label }, i) => {
+            const id = p.id;
             const family = FAMILIES.find((f) => f.id === p.families[0]);
             const flip = i % 2 === 1;
             return (
@@ -42,7 +53,7 @@ export function PerfumeShowcase() {
                   </p>
                   <h3 className="display-lg mt-5">{p.name}</h3>
                   <p className="voice mt-3 text-2xl text-muted">{p.tagline}</p>
-                  <p className="mt-6 max-w-[48ch] leading-relaxed text-muted">{p.description}</p>
+                  <p className="mt-6 max-w-[48ch] leading-relaxed text-muted">{descriptions.get(p.id) || p.tagline}</p>
                   <dl className="mt-8 grid max-w-[34rem] grid-cols-3 gap-x-6 rounded-[1.4rem] bg-surface-2 px-6 py-5 text-sm">
                     <div><dt className="eyebrow text-muted">Family</dt><dd className="mt-1.5">{family?.name ?? "—"}</dd></div>
                     <div><dt className="eyebrow text-muted">Opens with</dt><dd className="mt-1.5">{p.notes.top.slice(0, 2).join(", ")}</dd></div>

@@ -4,7 +4,7 @@ import { PageIntro } from "@/components/shop/PageIntro";
 import { ProductImage } from "@/components/product/ProductImage";
 import { TLink } from "@/components/shell/Transition";
 import { SectionTitle } from "@/components/ui/SectionTitle";
-import { CATEGORIES, COLLECTIONS, PRODUCT_BY_ID, categoryCount } from "@/data/catalog";
+import { getCatalogApi } from "@/server/web/catalog";
 
 export const metadata: Metadata = {
   title: "Collections",
@@ -12,7 +12,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/collections" },
 };
 
-export default function CollectionsPage() {
+export default async function CollectionsPage() {
+  const catalog = await getCatalogApi();
   return (
     <>
       <PageIntro
@@ -29,8 +30,8 @@ export default function CollectionsPage() {
       <section className="section-y-sm" aria-label="All collections">
         <div className="page-container">
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-            {COLLECTIONS.map((c) => {
-              const items = c.productIds.map((id) => PRODUCT_BY_ID[id]).filter(Boolean).slice(0, 3);
+            {catalog.collections.map((c) => {
+              const items = catalog.pick(c.productIds).slice(0, 3);
               return (
                 <li key={c.id}>
                   <TLink href={`/collections/${c.id}`} className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] p-7 shadow-paper ring-1 ring-fg/5 transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:shadow-lift sm:rounded-[2rem] sm:p-9" style={{ background: c.wash }}>
@@ -62,15 +63,15 @@ export default function CollectionsPage() {
         <div className="page-container">
           <SectionTitle eyebrow="Or browse by" id="by-category" title={<>Every <em>category</em></>} />
           <ul className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {CATEGORIES.map((c) => (
+            {catalog.categories.map((c) => (
               <li key={c.id}>
                 <TLink href={c.href} className="flex h-full items-center gap-4 rounded-[1.4rem] bg-surface p-3 pr-5 shadow-paper ring-1 ring-fg/5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift">
                   <span className="relative block aspect-[3/4] w-[3.6rem] shrink-0 overflow-hidden rounded-xl" style={{ background: c.wash }}>
-                    {PRODUCT_BY_ID[c.cover] && <ProductImage product={PRODUCT_BY_ID[c.cover]} sizes="64px" />}
+                    {catalog.byId.get(c.cover) && <ProductImage product={catalog.byId.get(c.cover)!} sizes="64px" />}
                   </span>
                   <span className="min-w-0">
                     <span className="block font-display text-[0.98rem] font-bold leading-tight">{c.name}</span>
-                    <span className="micro mt-1 block">{categoryCount(c)} products</span>
+                    <span className="micro mt-1 block">{c.count} products</span>
                   </span>
                 </TLink>
               </li>

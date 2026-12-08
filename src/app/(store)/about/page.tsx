@@ -4,22 +4,23 @@ import { ArrowRight, Box, Sparkles } from "lucide-react";
 import { PageIntro } from "@/components/shop/PageIntro";
 import { TLink } from "@/components/shell/Transition";
 import { SectionTitle } from "@/components/ui/SectionTitle";
-import { BRAND, PRINCIPLES } from "@/data/brand";
-import { LINES, PRODUCTS } from "@/data/catalog";
+import { LINES } from "@/data/catalog";
 import { PHOTOS } from "@/data/photos";
-import { STORE } from "@/data/store";
+import { getCatalog, getSettings } from "@/server/web/catalog";
 
-export const metadata: Metadata = {
-  title: "Our story",
-  description: "BADDIE is a bold extrait de parfum house: matte black roll-ons, glass flacons and a warning in red.",
-  alternates: { canonical: "/about" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { name, description } = await getSettings();
+  return { title: "Our story", description: description || `${name}: our story.`, alternates: { canonical: "/about" } };
+}
 
-export default function AboutPage() {
+const spell = (n: number) => (["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"][n] ?? String(n));
+
+export default async function AboutPage() {
+  const { products, settings } = await getCatalog();
   const stats = [
-    { value: PRODUCTS.length, label: "Fragrances and sets" },
+    { value: products.length, label: "Fragrances and sets" },
     { value: LINES.length, label: "Collections" },
-    { value: STORE.returnWindowDays, label: "Days to change your mind" },
+    { value: settings.returnWindowDays, label: "Days to change your mind" },
   ];
   return (
     <>
@@ -27,7 +28,7 @@ export default function AboutPage() {
         crumbs={[{ label: "Home", href: "/" }, { label: "Our story" }]}
         eyebrow="The house"
         title={<>Made to be <em>noticed</em></>}
-        intro={BRAND.description}
+        intro={settings.description}
       />
 
       <section className="section-y-sm" aria-labelledby="story-h">
@@ -46,7 +47,7 @@ export default function AboutPage() {
             <SectionTitle eyebrow="Our story" id="story-h" title={<>Walk in <em>already knowing</em></>} />
             <div className="mt-8 grid max-w-[54ch] gap-5 text-[1.05rem] leading-[1.8] text-fg/80">
               <p>
-                BADDIE began with concentrated extraits in matte black roll-ons: small enough for a pocket, strong enough to write the first line of every entrance. “{BRAND.tagline.replace(/\.$/, "")}” is not a slogan so much as a promise about how it feels to wear one.
+                {settings.name} began with concentrated extraits in matte black roll-ons: small enough for a pocket, strong enough to write the first line of every entrance. “{settings.tagline.replace(/\.$/, "")}” is not a slogan so much as a promise about how it feels to wear one.
               </p>
               <p>
                 Today the house is bigger. Glass flacons with a black stencil label, faceted luxury bottles with a gold crown, daylight eaux de toilette in tall glass columns, and sets for giving or trying. The packaging stays quiet so the scent can be loud.
@@ -73,13 +74,14 @@ export default function AboutPage() {
         </div>
       </section>
 
+      {settings.principles.length > 0 && (
       <section className="section-y-sm" aria-labelledby="principles-h">
         <div className="page-container">
-          <SectionTitle eyebrow="What we stand for" id="principles-h" title="Four rules we do not break" />
+          <SectionTitle eyebrow="What we stand for" id="principles-h" title={settings.principles.length === 1 ? "The rule we do not break" : `${spell(settings.principles.length)} rules we do not break`} />
           <ol className="mt-12 grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
-            {PRINCIPLES.map((p) => (
-              <li key={p.n} className="card grid content-start gap-3 p-7">
-                <span className="eyebrow tnum text-accent-text">{p.n}</span>
+            {settings.principles.map((p, i) => (
+              <li key={p.title} className="card grid content-start gap-3 p-7">
+                <span className="eyebrow tnum text-accent-text">{String(i + 1).padStart(2, "0")}</span>
                 <h3 className="display-sm">{p.title}</h3>
                 <p className="text-[0.95rem] leading-relaxed text-muted">{p.text}</p>
               </li>
@@ -87,13 +89,14 @@ export default function AboutPage() {
           </ol>
         </div>
       </section>
+      )}
 
       <section className="section-y-sm" aria-labelledby="house-h">
         <div className="page-container">
           <SectionTitle eyebrow="The house today" id="house-h" title="Five ways to wear it" intro="Each collection has its own bottle, so you can tell them apart across a room." />
           <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {LINES.map((l) => {
-              const count = PRODUCTS.filter((p) => p.line === l.id).length;
+              const count = products.filter((p) => p.line === l.id).length;
               return (
                 <li key={l.id} className="card flex flex-col p-6">
                   <Sparkles className="h-5 w-5 text-flag" strokeWidth={1.6} aria-hidden="true" />

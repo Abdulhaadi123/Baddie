@@ -1,6 +1,7 @@
 "use client";
 
-import { PRODUCT_BY_ID } from "@/data/catalog";
+import type { ProductSummary } from "@/data/catalog/types";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { useHydrated } from "@/hooks/useHydrated";
 import { useRecentStore } from "@/store/useShopperStore";
 import { cn } from "@/lib/cn";
@@ -10,9 +11,10 @@ import { SectionTitle } from "@/components/ui/SectionTitle";
 /** The last fragrances you looked at (this browser only). Shows nothing until you have looked at one. */
 export function RecentlyViewed({ className, exclude }: { className?: string; exclude?: string }) {
   const hydrated = useHydrated();
+  const { byId } = useCatalog();
   const ids = useRecentStore((s) => s.ids);
   const clear = useRecentStore((s) => s.clear);
-  const products = (hydrated ? ids : []).filter((id) => id !== exclude).map((id) => PRODUCT_BY_ID[id]).filter(Boolean);
+  const products = (hydrated ? ids : []).filter((id) => id !== exclude).map((id) => byId.get(id)).filter((p): p is ProductSummary => !!p);
   if (products.length === 0) return null;
   return (
     <section className={cn("section-y-sm", className)} aria-labelledby="recent-title">

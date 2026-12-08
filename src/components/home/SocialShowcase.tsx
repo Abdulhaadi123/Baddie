@@ -1,9 +1,10 @@
 import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import { SectionTitle } from "@/components/ui/SectionTitle";
-import { SOCIALS } from "@/data/brand";
 import { PHOTOS, type Photo } from "@/data/photos";
 import { cn } from "@/lib/cn";
+import { socialLinks } from "@/lib/store-settings";
+import { getCatalogApi } from "@/server/web/catalog";
 
 function Tile({ photo, className, sizes, tag }: { photo: Photo; className?: string; sizes: string; tag: string }) {
   return (
@@ -18,8 +19,8 @@ function Tile({ photo, className, sizes, tag }: { photo: Photo; className?: stri
 }
 
 /** The BADDIE look, as a collage of the supplied photography. Follow links appear only once real profile URLs exist. */
-export function SocialShowcase() {
-  const socials = SOCIALS.filter((s) => s.url);
+export async function SocialShowcase() {
+  const socials = socialLinks((await getCatalogApi()).settings);
   return (
     <section className="section-y-sm" aria-labelledby="social-title">
       <div className="page-container">
@@ -32,7 +33,7 @@ export function SocialShowcase() {
               <ul className="flex flex-wrap gap-3">
                 {socials.map((s) => (
                   <li key={s.id}>
-                    <a href={s.url!} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+                    <a href={s.url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
                       {s.label} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                     </a>
                   </li>

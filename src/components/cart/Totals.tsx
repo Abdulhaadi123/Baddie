@@ -1,13 +1,16 @@
 "use client";
 
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { Pennant } from "@/components/ui/Pennant";
-import { STORE } from "@/data/store";
 import type { CartPricing } from "@/lib/commerce/live";
 import { formatPKR } from "@/lib/format";
 
 /** "Add Rs 1,200 for free delivery" with a bar: shared by the bag page and the drawer's logic. */
 export function FreeShippingBar({ pricing }: { pricing: Pick<CartPricing, "freeShippingRemaining" | "subtotal"> }) {
-  const progress = Math.min(1, pricing.subtotal / STORE.freeShippingThreshold);
+  const { settings } = useCatalog();
+  // free delivery switched off in Settings: nothing to count towards
+  if (settings.freeShippingThreshold <= 0) return null;
+  const progress = Math.min(1, pricing.subtotal / settings.freeShippingThreshold);
   return (
     <div className="rounded-[1.4rem] bg-surface px-5 py-4 shadow-paper ring-1 ring-fg/5">
       <p className="micro flex items-center gap-2 text-fg">

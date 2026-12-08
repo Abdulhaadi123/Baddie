@@ -1,37 +1,44 @@
 "use client";
 
-import { useEffect, useMemo, type ComponentType } from "react";
+import type { ComponentType } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Heart, LayoutGrid, LogOut, MapPin, Package, UserRound } from "lucide-react";
+import { logoutAction } from "@/app/(store)/account/auth-actions";
 import { ProductCard } from "@/components/product/ProductCard";
 import { OrderThumbs } from "./AccountOrders";
 import { StatusPill } from "@/components/orders/OrderParts";
+import { useHydrated } from "@/hooks/useHydrated";
 import { PageIntro } from "@/components/shop/PageIntro";
 import { TLink } from "@/components/shell/Transition";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { useHydrated } from "@/hooks/useHydrated";
 import { cn } from "@/lib/cn";
-import { ordersForAccount } from "@/lib/commerce/orders";
+import type { Order, SavedAddress } from "@/lib/commerce/orders";
 import { useLiveProducts } from "@/lib/commerce/live";
+import type { TabId } from "@/lib/account-tabs";
 import { formatDate, formatPKR, plural } from "@/lib/format";
-import { useAccountStore, useProfile, type Profile } from "@/store/useAccountStore";
-import { useOrdersStore } from "@/store/useOrdersStore";
 import { useWishlistStore } from "@/store/useShopperStore";
-import { useUIStore } from "@/store/useUIStore";
-import { DetailsTab } from "./AccountDetails";
+import { DetailsTab, VerifyBanner } from "./AccountDetails";
 import { AddressesTab } from "./AccountAddresses";
 import { OrdersTab } from "./AccountOrders";
 
-const TABS = [
+/** The signed-in shopper as the account screens need them (plain data from the server). */
+export interface AccountCustomer {
+  name: string;
+  email: string;
+  phone: string;
+  newsletter: boolean;
+  emailVerified: boolean;
+  addresses: SavedAddress[];
+  createdAt: string;
+}
+
+const TABS: readonly { id: TabId; label: string; icon: ComponentType<{ className?: string }> }[] = [
   { id: "overview", label: "Overview", icon: LayoutGrid },
   { id: "orders", label: "Orders", icon: Package },
   { id: "addresses", label: "Addresses", icon: MapPin },
   { id: "wishlist", label: "Wishlist", icon: Heart },
   { id: "details", label: "Details and security", icon: UserRound },
-] as const satisfies readonly { id: string; label: string; icon: ComponentType<{ className?: string }> }[];
-type TabId = (typeof TABS)[number]["id"];
-const isTab = (v: string | null): v is TabId => TABS.some((t) => t.id === v);
+];
 
 const initials = (name: string) =>
   name
@@ -56,15 +63,16 @@ function Tile({ href, icon: Icon, value, label }: { href: string; icon: Componen
   );
 }
 
-function Overview({ profile, orders }: { profile: Profile; orders: ReturnType<typeof ordersForAccount> }) {
-  const wishCount = useWishlistStore((s) => s.ids.length);
+function Overview({ customer, orders }: { customer: AccountCustomer; orders: Order[] }) {
+  const hydrated = useHydrated();
+  const wishCount = useWishlistStore((s) => (hydrated ? s.ids.length : 0));
   const latest = orders[0];
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
         <Tile href="/account?tab=orders" icon={Package} value={orders.length} label={orders.length === 1 ? "Order" : "Orders"} />
         <Tile href="/account?tab=wishlist" icon={Heart} value={wishCount} label="Saved fragrances" />
-        <Tile href="/account?tab=addresses" icon={MapPin} value={profile.addresses.length} label={profile.addresses.length === 1 ? "Saved address" : "Saved addresses"} />
+        <Tile href="/account?tab=addresses" icon={MapPin} value={customer.addresses.length} label={customer.addresses.length === 1 ? "Saved address" : "Saved addresses"} />
       </div>
 
       {latest ? (
@@ -126,8 +134,9 @@ function Overview({ profile, orders }: { profile: Profile; orders: ReturnType<ty
 }
 
 function WishlistTab() {
+  const hydrated = useHydrated();
   const ids = useWishlistStore((s) => s.ids);
-  const products = useLiveProducts(ids);
+  const products = useLiveProducts(hydrated ? ids : []);
   if (products.length === 0) {
     return (
       <EmptyState icon={<Heart strokeWidth={1.4} />} title="Nothing saved yet" text="Tap the heart on any fragrance and it waits for you here.">
@@ -156,48 +165,9 @@ function WishlistTab() {
   );
 }
 
-/** The signed-in area: a sidebar of sections on wide screens, a row of pills on phones, and one section at a time. */
-export function AccountPage() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const hydrated = useHydrated();
-  const profile = useProfile();
-  const logout = useAccountStore((s) => s.logout);
-  const pushToast = useUIStore((s) => s.pushToast);
-  const allOrders = useOrdersStore((s) => s.orders);
-  const orders = useMemo(() => (profile ? ordersForAccount(allOrders, profile.email) : []), [allOrders, profile]);
-  const tabParam = params.get("tab");
-  const tab: TabId = isTab(tabParam) ? tabParam : "overview";
-
-  // nobody signed in: send them to log in, and bring them back here afterwards
-  useEffect(() => {
-    if (hydrated && !profile) router.replace(`/login?next=${encodeURIComponent(`${pathname}${tabParam ? `?tab=${tabParam}` : ""}`)}`);
-  }, [hydrated, profile, router, pathname, tabParam]);
-
-  if (!hydrated || !profile) {
-    return (
-      <>
-        <PageIntro compact crumbs={[{ label: "Home", href: "/" }, { label: "Account" }]} eyebrow="Your account" title={<>My <em>account</em></>} />
-        <div className="page-container py-10" aria-busy={!hydrated}>
-          {hydrated ? (
-            <EmptyState icon={<UserRound strokeWidth={1.4} />} title="Please log in" text="Log in to see your orders, addresses and wishlist.">
-              <TLink href="/login?next=/account" className="btn btn-solid btn-lg">
-                Log in
-              </TLink>
-              <TLink href="/register" className="btn btn-ghost btn-lg">
-                Create an account
-              </TLink>
-            </EmptyState>
-          ) : (
-            <div className="h-80 animate-pulse rounded-[1.75rem] bg-fg/[0.06]" />
-          )}
-        </div>
-      </>
-    );
-  }
-
-  const first = profile.name.trim().split(/\s+/)[0];
+/** The signed-in area: a sidebar of sections on wide screens, a row of pills on phones, and one section at a time. The server has already checked the session and loaded the orders. */
+export function AccountPage({ customer, orders, tab }: { customer: AccountCustomer; orders: Order[]; tab: TabId }) {
+  const first = customer.name.trim().split(/\s+/)[0];
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
 
   return (
@@ -205,7 +175,7 @@ export function AccountPage() {
       <PageIntro
         compact
         crumbs={[{ label: "Home", href: "/" }, { label: "Account", href: tab === "overview" ? undefined : "/account" }, ...(tab === "overview" ? [] : [{ label: current.label }])]}
-        eyebrow={`Member since ${formatDate(profile.createdAt)}`}
+        eyebrow={`Member since ${formatDate(customer.createdAt)}`}
         title={
           <>
             Hi, <em>{first}</em>
@@ -217,18 +187,18 @@ export function AccountPage() {
           <div className="card hidden p-3 lg:block">
             <div className="flex items-center gap-3.5 p-3">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-fg font-display text-[0.95rem] font-extrabold text-bg" aria-hidden="true">
-                {initials(profile.name)}
+                {initials(customer.name)}
               </span>
               <span className="min-w-0">
-                <span className="block truncate font-display font-bold">{profile.name}</span>
-                <span className="micro block truncate">{profile.email}</span>
+                <span className="block truncate font-display font-bold">{customer.name}</span>
+                <span className="micro block truncate">{customer.email}</span>
               </span>
             </div>
             <nav aria-label="Account sections" className="mt-1 grid gap-1">
               {TABS.map((t) => (
                 <Link
                   key={t.id}
-                  href={`/account?tab=${t.id}`}
+                  href={t.id === "overview" ? "/account" : `/account?tab=${t.id}`}
                   replace
                   scroll={false}
                   aria-current={tab === t.id ? "page" : undefined}
@@ -240,21 +210,15 @@ export function AccountPage() {
                 </Link>
               ))}
             </nav>
-            <button
-              type="button"
-              onClick={() => {
-                logout();
-                pushToast("You are logged out", { tone: "info" });
-                router.replace("/");
-              }}
-              className="mt-2 flex w-full items-center gap-3 rounded-2xl px-4 py-3 font-display text-[0.95rem] font-bold text-muted transition-colors hover:bg-fg/[0.06] hover:text-fg"
-            >
-              <LogOut className="h-[1.1rem] w-[1.1rem]" aria-hidden="true" /> Log out
-            </button>
+            <form action={logoutAction}>
+              <button type="submit" className="mt-2 flex w-full items-center gap-3 rounded-2xl px-4 py-3 font-display text-[0.95rem] font-bold text-muted transition-colors hover:bg-fg/[0.06] hover:text-fg">
+                <LogOut className="h-[1.1rem] w-[1.1rem]" aria-hidden="true" /> Log out
+              </button>
+            </form>
           </div>
           <nav aria-label="Account sections" className="no-scrollbar -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] pb-1 lg:hidden">
             {TABS.map((t) => (
-              <Link key={t.id} href={`/account?tab=${t.id}`} replace scroll={false} aria-current={tab === t.id ? "page" : undefined} data-active={tab === t.id} className="chip shrink-0">
+              <Link key={t.id} href={t.id === "overview" ? "/account" : `/account?tab=${t.id}`} replace scroll={false} aria-current={tab === t.id ? "page" : undefined} data-active={tab === t.id} className="chip shrink-0">
                 <t.icon className="h-4 w-4" aria-hidden="true" /> {t.label}
               </Link>
             ))}
@@ -263,11 +227,12 @@ export function AccountPage() {
 
         <div className="min-w-0" id="account-panel">
           <h2 className="sr-only">{current.label}</h2>
-          {tab === "overview" && <Overview profile={profile} orders={orders} />}
+          {!customer.emailVerified && <VerifyBanner email={customer.email} />}
+          {tab === "overview" && <Overview customer={customer} orders={orders} />}
           {tab === "orders" && <OrdersTab orders={orders} />}
-          {tab === "addresses" && <AddressesTab profile={profile} />}
+          {tab === "addresses" && <AddressesTab customer={customer} addresses={customer.addresses} />}
           {tab === "wishlist" && <WishlistTab />}
-          {tab === "details" && <DetailsTab profile={profile} />}
+          {tab === "details" && <DetailsTab customer={customer} />}
         </div>
       </div>
     </>

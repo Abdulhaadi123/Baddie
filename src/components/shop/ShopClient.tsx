@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -124,18 +125,19 @@ function ShopInner({ lockedCollection, heading }: { lockedCollection?: string; h
   const router = useRouter();
   const pathname = usePathname();
   const catalog = useLiveCatalog();
+  const { collections } = useCatalog();
   const [drawer, setDrawer] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [q, setQ] = useState(sp.get("q") ?? "");
 
   const filters = useMemo(() => {
-    const f = parseFilters(sp);
+    const f = parseFilters(sp, collections);
     if (lockedCollection) f.collection = lockedCollection;
     return f;
-  }, [sp, lockedCollection]);
+  }, [sp, lockedCollection, collections]);
   const key = serializeFilters(filters);
   const results = useMemo(() => applyFilters(catalog, filters), [catalog, filters]);
-  const counts = useMemo(() => facetCounts(catalog, filters), [catalog, filters]);
+  const counts = useMemo(() => facetCounts(catalog, filters, collections), [catalog, filters, collections]);
   const active = activeFilterCount(filters) - (lockedCollection ? 1 : 0);
 
   const update = useCallback(

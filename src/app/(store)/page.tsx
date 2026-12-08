@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { PRODUCTS, PRODUCT_BY_ID, type ProductSummary } from "@/data/catalog";
-import { BRAND } from "@/data/brand";
+import type { ProductSummary } from "@/data/catalog";
 import { getSiteUrl } from "@/lib/site";
 import { sortProducts } from "@/lib/commerce/filters";
 import { HomeHero } from "@/components/home/HomeHero";
 import { Manifesto } from "@/components/home/Manifesto";
 import { DiscoveryQuiz } from "@/components/home/DiscoveryQuiz";
+import { EmptyShop } from "@/components/storefront/EmptyShop";
 import { SocialShowcase } from "@/components/home/SocialShowcase";
 import { CategoryGrid } from "@/components/storefront/CategoryGrid";
 import { CollectionsBlock } from "@/components/storefront/CollectionsBlock";
@@ -22,12 +22,12 @@ import { Testimonials } from "@/components/storefront/Testimonials";
 import { TrustBar } from "@/components/storefront/TrustBar";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { UnboxingExperience } from "@/components/unbox/UnboxingExperience";
+import { getCatalogApi, getSettings } from "@/server/web/catalog";
 
-export const metadata: Metadata = {
-  title: { absolute: "BADDIE · Women’s, men’s & unisex perfumes in Pakistan" },
-  description: BRAND.description,
-  alternates: { canonical: "/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { name, description } = await getSettings();
+  return { title: { absolute: `${name} · Women’s, men’s & unisex perfumes in Pakistan` }, description, alternates: { canonical: "/" } };
+}
 
 /** Take the first `n` of `primary`, then top up from `fallback` so a group is never short. */
 function take(primary: ProductSummary[], fallback: ProductSummary[], n = 8): ProductSummary[] {
@@ -42,25 +42,28 @@ function take(primary: ProductSummary[], fallback: ProductSummary[], n = 8): Pro
   return out;
 }
 
-/** Hand-picked for the sideways-scrolling row: one from every corner of the house. */
-const FAVOURITES = ["red-flag", "velvet-crown", "noir-intent", "sweet-trouble", "cold-shoulder", "gilded-rebel", "citrus-riot", "pearl-menace"];
-
-export default function HomePage() {
+export default async function HomePage() {
+  const catalog = await getCatalogApi();
+  const PRODUCTS = catalog.products;
   const popular = sortProducts(PRODUCTS.filter((p) => p.kind === "fragrance"), "popular");
-  const favourites = take(FAVOURITES.map((id) => PRODUCT_BY_ID[id]).filter(Boolean), popular, 8);
+  // the owner picks this row in Settings; whatever is off sale is skipped and the row is topped up from the popular list
+  const favourites = take(catalog.pick(catalog.settings.homeFeaturedIds), popular, 8);
   const tabs: ProductTab[] = [
     { id: "best", label: "Best sellers", href: "/shop?list=best", products: take(popular.filter((p) => p.isBestseller), popular) },
     { id: "new", label: "New arrivals", href: "/shop?list=new", products: take(sortProducts(PRODUCTS.filter((p) => p.isNew), "newest"), sortProducts(PRODUCTS, "newest")) },
     { id: "trending", label: "Trending", href: "/shop?list=trending", products: take(sortProducts(PRODUCTS.filter((p) => p.isTrending), "popular"), popular) },
   ];
   const site = getSiteUrl();
+  const hero = catalog.hero;
+  if (!hero) return <EmptyShop />;
+  const heroPicks = popular.filter((p) => p.id !== hero.id && p.stock > 0).slice(0, 3);
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "Organization", name: BRAND.name, url: site, description: BRAND.description },
+      { "@type": "Organization", name: catalog.settings.name, url: site, description: catalog.settings.description },
       {
         "@type": "WebSite",
-        name: BRAND.name,
+        name: catalog.settings.name,
         url: site,
         potentialAction: { "@type": "SearchAction", target: `${site}/shop?q={search_term_string}`, "query-input": "required name=search_term_string" },
       },
@@ -70,7 +73,7 @@ export default function HomePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <HomeHero />
+      <HomeHero hero={hero} picks={heroPicks} />
       <TrustBar />
       <HomeBento />
       <FeaturedScroller products={favourites} eyebrow="House favourites" title="The ones worth the scroll" href="/shop" hrefLabel="Shop everything" />

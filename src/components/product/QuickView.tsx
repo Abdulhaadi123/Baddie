@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { TLink } from "@/components/shell/Transition";
-import { PRODUCT_BY_ID } from "@/data/catalog";
 import { useLiveProduct } from "@/lib/commerce/live";
 import { MAX_QTY } from "@/lib/commerce/pricing";
 import { useAddToBag } from "@/lib/commerce/useAddToBag";
@@ -27,7 +26,7 @@ export function QuickView() {
   useEffect(() => {
     if (id) setShown(id);
   }, [id]);
-  const product = useLiveProduct(shown ?? "") ?? (shown ? PRODUCT_BY_ID[shown] : undefined);
+  const product = useLiveProduct(shown ?? "");
   const add = useAddToBag();
   const panelRef = useRef<HTMLDivElement>(null);
   const [variantId, setVariantId] = useState<string | undefined>();
@@ -88,7 +87,7 @@ export function QuickView() {
               <div>
                 <p className="eyebrow text-accent-text">{product.isLimited ? "Limited edition" : product.concentration}</p>
                 <h2 className="display-lg mt-3">{product.name}</h2>
-                <p className="voice mt-2 text-xl text-muted">{product.tagline}</p>
+                {product.tagline && <p className="voice mt-2 text-xl text-muted">{product.tagline}</p>}
               </div>
               <Price price={(product.salePrice ?? product.price) + delta} compareAt={product.salePrice ? product.price + delta : undefined} size="lg" />
               <NotesPyramid notes={product.notes} compact />

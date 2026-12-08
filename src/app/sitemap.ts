@@ -1,9 +1,12 @@
 import type { MetadataRoute } from "next";
-import { COLLECTIONS, PRODUCTS } from "@/data/catalog";
 import { getSiteUrl } from "@/lib/site";
+import { getCatalog } from "@/server/web/catalog";
 
 /** Every public page. Bag, checkout, account and order pages are left out on purpose. */
-export default function sitemap(): MetadataRoute.Sitemap {
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const catalog = await getCatalog();
   const base = getSiteUrl();
   const now = new Date();
   const fixed: [string, number][] = [
@@ -21,7 +24,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
   return [
     ...fixed.map(([path, priority]) => ({ url: `${base}${path}`, lastModified: now, priority })),
-    ...COLLECTIONS.map((c) => ({ url: `${base}/collections/${c.id}`, lastModified: now, priority: 0.7 })),
-    ...PRODUCTS.map((p) => ({ url: `${base}/product/${p.slug}`, lastModified: now, priority: 0.8 })),
+    ...catalog.collections.map((c) => ({ url: `${base}/collections/${c.id}`, lastModified: now, priority: 0.7 })),
+    ...catalog.products.map((p) => ({ url: `${base}/product/${p.slug}`, lastModified: new Date(p.createdAt), priority: 0.8 })),
   ];
 }

@@ -1,26 +1,32 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { FastForward, Info, MessageCircle, PackageSearch, Search } from "lucide-react";
+import { useActionState, useState } from "react";
+import { MessageCircle, PackageSearch, Search } from "lucide-react";
+import { trackOrderAction } from "@/app/(store)/track-order/actions";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { PageIntro } from "@/components/shop/PageIntro";
 import { TLink } from "@/components/shell/Transition";
 import { Field, Notice, SubmitButton } from "@/components/ui/Form";
-import { STORE, whatsappLink } from "@/data/store";
-import { useHydrated } from "@/hooks/useHydrated";
-import { ORDER_STATUSES, nextStatus, normalizeOrderNumber, orderMatchesContact, ordersForAccount, statusLabel, type Order } from "@/lib/commerce/orders";
+import { statusLabel, type Order, type OrderStatus } from "@/lib/commerce/orders";
+import type { TrackState } from "@/lib/commerce/track";
 import { formatDate, formatPKR } from "@/lib/format";
-import { useProfile } from "@/store/useAccountStore";
-import { useOrdersStore } from "@/store/useOrdersStore";
+import { whatsappLink } from "@/lib/store-settings";
 import { CancelOrder, OrderDetails, OrderItems, OrderTimeline, OrderTotals, StatusPill } from "./OrderParts";
 
 const CRUMBS = [{ label: "Home", href: "/" }, { label: "Track an order" }];
 
-function Result({ order }: { order: Order }) {
-  const advance = useOrdersStore((s) => s.advance);
-  const next = nextStatus(order.status);
-  const nextLabel = next ? ORDER_STATUSES.find((s) => s.id === next)?.label : null;
-  const help = whatsappLink(`Hello BADDIE, I have a question about order ${order.number}.`);
+export interface TrackedOrder {
+  order: Order;
+  /** the signed link token, when this browser has one (it lets the shopper cancel without an account) */
+  token: string | null;
+}
+
+function Result({ found }: { found: TrackedOrder }) {
+  const { settings } = useCatalog();
+  // after a cancel the server hands back the updated order; show that instead of the one the page arrived with
+  const [updated, setUpdated] = useState<Order | null>(null);
+  const order = updated && updated.id === found.order.id ? updated : found.order;
+  const help = whatsappLink(settings, `Hello ${settings.name}, I have a question about order ${order.number}.`);
   const units = order.items.reduce((n, i) => n + i.quantity, 0);
 
   return (
@@ -42,24 +48,23 @@ function Result({ order }: { order: Order }) {
               Expected: <strong className="font-semibold">{order.delivery.eta}</strong> · {order.delivery.label}
             </p>
           )}
+          {order.tracking && (
+            <p className="mt-3 rounded-2xl bg-fg/[0.05] px-4 py-3 text-[0.92rem]">
+              With <strong className="font-semibold">{order.tracking.courier}</strong>, tracking number <span className="tnum font-semibold">{order.tracking.number}</span>
+              {order.tracking.url && (
+                <>
+                  {" "}
+                  <a href={order.tracking.url} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">
+                    Follow the parcel
+                  </a>
+                </>
+              )}
+            </p>
+          )}
           <div className="mt-8">
             <OrderTimeline order={order} />
           </div>
         </section>
-
-        {next && (
-          <section className="rounded-[1.75rem] border-2 border-dashed border-fg/20 p-5 sm:p-6" aria-label="Demo control">
-            <p className="flex items-center gap-2 font-display text-[0.95rem] font-bold">
-              <FastForward className="h-4 w-4" aria-hidden="true" /> Demo control
-            </p>
-            <p className="mt-1.5 max-w-[60ch] text-[0.9rem] leading-relaxed text-muted">
-              In a live store our team and the courier move your order along. To preview the whole journey here, step it forward yourself.
-            </p>
-            <button type="button" onClick={() => advance(order.id)} className="btn btn-ghost btn-sm mt-4">
-              Move to “{nextLabel}”
-            </button>
-          </section>
-        )}
 
         <section className="card p-6 sm:p-8" aria-labelledby="what-h">
           <h2 id="what-h" className="font-display text-[1.2rem] font-bold">
@@ -77,12 +82,12 @@ function Result({ order }: { order: Order }) {
         <div className="card space-y-6 p-6 sm:p-7">
           <h2 className="display-sm">Summary</h2>
           <OrderTotals order={order} />
-          <CancelOrder order={order} />
+          <CancelOrder order={order} token={found.token} onCancelled={setUpdated} />
         </div>
         <div className="card p-6">
           <p className="font-display text-[1.05rem] font-bold">Need a hand?</p>
           <p className="mt-2 text-[0.92rem] leading-relaxed text-muted">
-            Quote {order.number} and we will sort it out. We answer {STORE.hours}.
+            Quote {order.number} and we will sort it out. We answer {settings.hours}.
           </p>
           <div className="mt-4 flex flex-wrap gap-2.5">
             {help && (
@@ -90,7 +95,7 @@ function Result({ order }: { order: Order }) {
                 <MessageCircle className="h-4 w-4" aria-hidden="true" /> WhatsApp us
               </a>
             )}
-            <TLink href="/contact" className={help ? "btn btn-ghost btn-sm" : "btn btn-solid btn-sm"}>
+            <TLink href={`/contact?topic=order&order=${encodeURIComponent(order.number)}`} className={help ? "btn btn-ghost btn-sm" : "btn btn-solid btn-sm"}>
               Contact us
             </TLink>
           </div>
@@ -100,41 +105,15 @@ function Result({ order }: { order: Order }) {
   );
 }
 
-export function TrackOrderPage() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const hydrated = useHydrated();
-  const profile = useProfile();
-  const orders = useOrdersStore((s) => s.orders);
-
-  const qOrder = params.get("order") ?? "";
-  const qContact = params.get("contact") ?? "";
-  const [number, setNumber] = useState(qOrder);
-  const [contact, setContact] = useState(qContact);
-  const [errors, setErrors] = useState<{ number?: string; contact?: string }>({});
-  const [busy, setBusy] = useState(false);
-
-  const wanted = normalizeOrderNumber(qOrder);
-  const found = hydrated && wanted ? orders.find((o) => o.number === wanted) : undefined;
-  const mineAsAccount = !!(found && profile && ordersForAccount([found], profile.email).length);
-  const allowed = !!found && (mineAsAccount || orderMatchesContact(found, qContact));
-  const searched = !!qOrder;
-  const mine = hydrated && profile ? ordersForAccount(orders, profile.email).slice(0, 4) : [];
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const n = normalizeOrderNumber(number);
-    const next: typeof errors = {};
-    if (!n) next.number = "Enter your order number, like BD-10241.";
-    if (!contact.trim() && !profile) next.contact = "Enter the email or phone number you used at checkout.";
-    setErrors(next);
-    if (next.number || next.contact) return;
-    setBusy(true);
-    const q = new URLSearchParams({ order: n ?? "" });
-    if (contact.trim()) q.set("contact", contact.trim());
-    router.push(`/track-order?${q.toString()}`);
-    window.setTimeout(() => setBusy(false), 500);
-  };
+/**
+ * Looks an order up. Signed-in shoppers arrive from their account with the order already resolved on the server;
+ * guests send the order number plus the email or phone from checkout, and the answer comes back without the contact
+ * detail ever being put in the address bar.
+ */
+export function TrackOrderPage({ initial, signedIn, recent, notFound, prefill }: { initial: TrackedOrder | null; signedIn: boolean; recent: { id: string; number: string; status: OrderStatus }[]; notFound: boolean; /** the order number from the address, to save typing */ prefill: string }) {
+  const [state, action, pending] = useActionState(trackOrderAction, {} as TrackState);
+  const found: TrackedOrder | null = state.order ? { order: state.order, token: state.token ?? null } : state.error ? null : initial;
+  const error = state.error ?? (notFound && !initial ? "We could not find that order in your account. Check the number, or enter the email or phone you used at checkout." : "");
 
   return (
     <>
@@ -146,30 +125,41 @@ export function TrackOrderPage() {
         intro="Enter your order number and the email or phone you gave at checkout. You will see exactly where the parcel is."
       />
       <div className="page-container space-y-8 pb-16 pt-8 lg:pb-24">
-        <form onSubmit={submit} noValidate className="card grid items-start gap-5 p-5 sm:p-7 md:grid-cols-[1fr_1fr_auto]" aria-label="Find your order">
-          <Field label="Order number" value={number} onChange={(e) => setNumber(e.target.value)} placeholder="BD-10241" autoComplete="off" autoCapitalize="characters" error={errors.number} hint="It is in your confirmation, top right." />
+        <form action={action} noValidate className="card grid items-start gap-5 p-5 sm:p-7 md:grid-cols-[1fr_1fr_auto]" aria-label="Find your order">
+          <Field
+            label="Order number"
+            name="number"
+            key={`n${state.values?.number ?? initial?.order.number ?? prefill}`}
+            defaultValue={state.values?.number ?? initial?.order.number ?? prefill}
+            placeholder="BD-10241"
+            autoComplete="off"
+            autoCapitalize="characters"
+            error={state.fieldErrors?.number}
+            hint="It is in your confirmation, top right."
+          />
           <Field
             label="Email or phone"
-            value={contact}
-            onChange={(e) => setContact(e.target.value)}
+            name="contact"
+            key={`c${state.values?.contact ?? ""}`}
+            defaultValue={state.values?.contact ?? ""}
             placeholder="you@example.com"
             autoComplete="email"
-            error={errors.contact}
-            optional={!!profile}
-            hint={profile ? "Not needed for your own orders." : "The one you used at checkout."}
+            error={state.fieldErrors?.contact}
+            optional={signedIn}
+            hint={signedIn ? "Not needed for your own orders." : "The one you used at checkout."}
           />
           <div className="md:pt-[1.7rem]">
-            <SubmitButton busy={busy} className="w-full md:w-auto">
+            <SubmitButton busy={pending} className="w-full md:w-auto">
               <Search className="h-4 w-4" aria-hidden="true" /> Track
             </SubmitButton>
           </div>
         </form>
 
-        {hydrated && mine.length > 0 && !allowed && (
+        {recent.length > 0 && !found && (
           <div className="card p-5 sm:p-7">
             <p className="font-display text-[1.05rem] font-bold">Your recent orders</p>
             <ul className="mt-4 flex flex-wrap gap-2.5">
-              {mine.map((o) => (
+              {recent.map((o) => (
                 <li key={o.id}>
                   <TLink href={`/track-order?order=${encodeURIComponent(o.number)}`} className="chip">
                     <span className="tnum font-bold">{o.number}</span>
@@ -181,33 +171,23 @@ export function TrackOrderPage() {
           </div>
         )}
 
-        {!hydrated && searched && <div className="h-72 animate-pulse rounded-[1.75rem] bg-fg/[0.06]" aria-busy="true" />}
-
-        {hydrated && searched && !allowed && (
+        {error && !state.fieldErrors && (
           <Notice tone="error" className="flex gap-3">
             <PackageSearch className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              {wanted
-                ? "We could not find an order with that number and contact detail in this browser. Check both and try again. Orders from this demo are only kept on the device where they were placed."
-                : "That does not look like an order number. It looks like BD-10241."}
-            </span>
+            <span>{error}</span>
           </Notice>
         )}
 
-        {hydrated && allowed && found && <Result order={found} />}
+        {found && <Result key={found.order.id} found={found} />}
 
-        {hydrated && !searched && (
-          <Notice tone="info" className="flex gap-3">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              Demo store: place a test order from the shop and it shows up here. Orders live in this browser only.{" "}
-              {!profile && (
-                <>
-                  Have an account? <TLink href="/login?next=/track-order" className="font-semibold underline underline-offset-4">Log in</TLink> to pick from your orders.
-                </>
-              )}
-            </span>
-          </Notice>
+        {!found && !error && !signedIn && (
+          <p className="micro">
+            Have an account?{" "}
+            <TLink href="/login?next=/track-order" className="font-semibold underline underline-offset-4">
+              Log in
+            </TLink>{" "}
+            to pick from your orders.
+          </p>
         )}
       </div>
     </>

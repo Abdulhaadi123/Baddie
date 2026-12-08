@@ -1,162 +1,164 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { LogOut, Trash2 } from "lucide-react";
-import { CheckField, Field, Notice, SubmitButton } from "@/components/ui/Form";
-import { isPhone, normalizePhone } from "@/lib/validation";
-import { MIN_PASSWORD, useAccountStore, type Profile } from "@/store/useAccountStore";
-import { useUIStore } from "@/store/useUIStore";
-import { PasswordField, PasswordMeter } from "./PasswordField";
+import { useActionState, useState } from "react";
+import { LogOut, MailCheck, MailWarning, ShieldCheck, Trash2 } from "lucide-react";
+import { resendVerificationAction } from "@/app/(store)/account/auth-actions";
+import { changePasswordAction, deleteAccountAction, signOutOtherDevicesAction, updateProfileAction } from "@/app/(store)/account/actions";
+import { logoutAction } from "@/app/(store)/account/auth-actions";
+import { Field, Notice } from "@/components/ui/Form";
+import type { FormState } from "@/lib/form-state";
+import { MIN_CUSTOMER_PASSWORD } from "@/lib/password-rules";
+import { PasswordMeter } from "./PasswordField";
+import { CheckBox, PasswordField, ShopForm, SubmitBar, TextField } from "./ShopForm";
 
-function ProfileCard({ profile }: { profile: Profile }) {
-  const update = useAccountStore((s) => s.updateProfile);
-  const pushToast = useUIStore((s) => s.pushToast);
-  const [name, setName] = useState(profile.name);
-  const [phone, setPhone] = useState(profile.phone);
-  const [news, setNews] = useState(profile.newsletter);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+interface Customer {
+  name: string;
+  email: string;
+  phone: string;
+  newsletter: boolean;
+  emailVerified: boolean;
+}
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const err: Record<string, string> = {};
-    if (name.trim().length < 2) err.name = "Enter your name.";
-    if (phone.trim() && !isPhone(phone)) err.phone = "Enter a phone number like 0300 1234567, or leave it empty.";
-    setErrors(err);
-    if (Object.keys(err).length) return;
-    update({ name: name.trim(), phone: phone.trim() ? normalizePhone(phone) : "", newsletter: news });
-    pushToast("Details saved");
-  };
-
+/** Shown on every tab until the emailed link has been used: unconfirmed addresses do not unlock guest orders. */
+export function VerifyBanner({ email }: { email: string }) {
+  const [state, action, pending] = useActionState(resendVerificationAction, {} as FormState);
   return (
-    <form onSubmit={submit} noValidate className="card p-5 sm:p-8" aria-labelledby="profile-h">
+    <Notice tone="warning" className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <span className="flex items-start gap-3">
+        <MailWarning className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>
+          <strong className="font-semibold">Confirm your email.</strong> We sent a link to {email}. Until you use it, orders you placed as a guest are not shown here.
+          {state.ok && state.message && <span className="mt-1 block text-ok">{state.message}</span>}
+          {state.error && <span className="mt-1 block text-accent-text">{state.error}</span>}
+        </span>
+      </span>
+      <form action={action}>
+        <button type="submit" disabled={pending} className="btn btn-ghost btn-sm">
+          Send it again
+        </button>
+      </form>
+    </Notice>
+  );
+}
+
+function ProfileCard({ customer }: { customer: Customer }) {
+  return (
+    <section className="card p-5 sm:p-8" aria-labelledby="profile-h">
       <h3 id="profile-h" className="font-display text-[1.2rem] font-bold">
         Your details
       </h3>
-      <div className="mt-6 grid gap-5 sm:grid-cols-2">
-        <Field label="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} />
-        <Field label="Email" type="email" value={profile.email} readOnly aria-readonly="true" hint="Your email is your login, so it cannot be changed here." />
-        <Field label="Phone" optional type="tel" inputMode="tel" autoComplete="tel" placeholder="0300 1234567" value={phone} onChange={(e) => setPhone(e.target.value)} error={errors.phone} />
-        <div className="flex items-end sm:pb-3.5">
-          <CheckField checked={news} onChange={(e) => setNews(e.target.checked)} label="Send me new launches and offers" />
+      <ShopForm action={updateProfileAction} className="mt-6">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField label="Full name" name="name" autoComplete="name" defaultValue={customer.name} />
+          <Field label="Email" type="email" value={customer.email} readOnly aria-readonly="true" hint={customer.emailVerified ? "Confirmed. It is your login, so it cannot be changed here." : "Not confirmed yet. It is your login, so it cannot be changed here."} />
+          <TextField label="Phone" name="phone" optional type="tel" inputMode="tel" autoComplete="tel" placeholder="0300 1234567" defaultValue={customer.phone} />
+          <div className="flex items-end sm:pb-3.5">
+            <CheckBox name="newsletter" defaultChecked={customer.newsletter} label="Send me new launches and offers" />
+          </div>
         </div>
-      </div>
-      <button type="submit" className="btn btn-solid mt-7">
-        Save details
-      </button>
-    </form>
+        <div>
+          <SubmitBar>Save details</SubmitBar>
+        </div>
+      </ShopForm>
+    </section>
   );
 }
 
 function PasswordCard() {
-  const change = useAccountStore((s) => s.changePassword);
-  const pushToast = useUIStore((s) => s.pushToast);
-  const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
-  const [again, setAgain] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const err: Record<string, string> = {};
-    if (!current) err.current = "Enter your current password.";
-    if (next.length < MIN_PASSWORD) err.next = `Use at least ${MIN_PASSWORD} characters.`;
-    else if (again !== next) err.again = "The two passwords do not match.";
-    setErrors(err);
-    setFormError("");
-    if (Object.keys(err).length) return;
-    setBusy(true);
-    const res = await change(current, next);
-    setBusy(false);
-    if (res.ok) {
-      setCurrent("");
-      setNext("");
-      setAgain("");
-      pushToast("Password changed");
-    } else setFormError(res.error);
-  };
-
   return (
-    <form onSubmit={submit} noValidate className="card p-5 sm:p-8" aria-labelledby="pw-h">
+    <section className="card p-5 sm:p-8" aria-labelledby="pw-h">
       <h3 id="pw-h" className="font-display text-[1.2rem] font-bold">
         Change password
       </h3>
-      <div className="mt-6 grid gap-5 sm:max-w-md">
-        {formError && <Notice tone="error">{formError}</Notice>}
-        <PasswordField label="Current password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} error={errors.current} />
-        <PasswordField label="New password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} error={errors.next} hint={`At least ${MIN_PASSWORD} characters.`} />
+      <ShopForm action={changePasswordAction} className="mt-6 sm:max-w-md">
+        <PasswordField label="Current password" name="current" autoComplete="current-password" required />
+        <PasswordField label="New password" name="next" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} hint={`At least ${MIN_CUSTOMER_PASSWORD} characters.`} required />
         <PasswordMeter value={next} />
-        <PasswordField label="Repeat the new password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} error={errors.again} />
+        <PasswordField label="Repeat the new password" name="again" autoComplete="new-password" required />
+        <div>
+          <SubmitBar>Update password</SubmitBar>
+        </div>
+      </ShopForm>
+    </section>
+  );
+}
+
+function SessionsCard() {
+  const [state, action, pending] = useActionState(signOutOtherDevicesAction, {} as FormState);
+  return (
+    <section className="card p-5 sm:p-8" aria-labelledby="session-h">
+      <h3 id="session-h" className="flex items-center gap-2.5 font-display text-[1.2rem] font-bold">
+        <ShieldCheck className="h-5 w-5" aria-hidden="true" /> Where you are logged in
+      </h3>
+      <p className="mt-3 max-w-[56ch] text-[0.92rem] leading-relaxed text-muted">If you used a shared or public computer, log out of every other device. This browser stays logged in.</p>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <form action={action}>
+          <button type="submit" disabled={pending} className="btn btn-ghost">
+            Log out of other devices
+          </button>
+        </form>
+        <form action={logoutAction}>
+          <button type="submit" className="btn btn-ghost">
+            <LogOut className="h-4 w-4" aria-hidden="true" /> Log out here
+          </button>
+        </form>
+        {state.message && (
+          <span role="status" className="micro">
+            {state.message}
+          </span>
+        )}
       </div>
-      <SubmitButton busy={busy} className="mt-7 !h-12">
-        Update password
-      </SubmitButton>
-    </form>
+    </section>
   );
 }
 
 function DangerCard() {
-  const router = useRouter();
-  const logout = useAccountStore((s) => s.logout);
-  const deleteAccount = useAccountStore((s) => s.deleteAccount);
-  const pushToast = useUIStore((s) => s.pushToast);
   const [asking, setAsking] = useState(false);
   return (
-    <section className="card p-5 sm:p-8" aria-labelledby="session-h">
-      <h3 id="session-h" className="font-display text-[1.2rem] font-bold">
-        Session and data
+    <section className="card p-5 sm:p-8" aria-labelledby="danger-h">
+      <h3 id="danger-h" className="font-display text-[1.2rem] font-bold">
+        Delete my account
       </h3>
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() => {
-            logout();
-            pushToast("You are logged out", { tone: "info" });
-            router.replace("/");
-          }}
-        >
-          <LogOut className="h-4 w-4" aria-hidden="true" /> Log out
-        </button>
-        {!asking && (
+      {!asking ? (
+        <div className="mt-5">
           <button type="button" className="btn btn-ghost" onClick={() => setAsking(true)}>
             <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete my account
           </button>
-        )}
-      </div>
-      {asking && (
-        <div role="alertdialog" aria-label="Delete your account" className="mt-6 rounded-2xl bg-flag/[0.07] p-5">
+        </div>
+      ) : (
+        <div role="group" aria-label="Delete your account" className="mt-5 rounded-2xl bg-flag/[0.07] p-5">
           <p className="font-display font-bold">Delete this account?</p>
-          <p className="mt-1.5 max-w-[56ch] text-[0.92rem] leading-relaxed text-muted">Your login, details and saved addresses are removed from this browser. Orders you already placed stay in the tracking list so you can still follow them.</p>
-          <div className="mt-4 flex flex-wrap gap-2.5">
-            <button
-              type="button"
-              className="btn btn-flag btn-sm"
-              onClick={() => {
-                deleteAccount();
-                pushToast("Your account was deleted", { tone: "info" });
-                router.replace("/");
-              }}
-            >
-              Yes, delete it
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAsking(false)}>
-              Keep my account
-            </button>
-          </div>
+          <p className="mt-1.5 max-w-[56ch] text-[0.92rem] leading-relaxed text-muted">
+            Your login, details, saved addresses and wishlist are removed for good. Orders you already placed are kept for our records and for delivery, and you can still follow them with the order number and your email.
+          </p>
+          <ShopForm action={deleteAccountAction} className="mt-5 sm:max-w-md">
+            <PasswordField label="Your password" name="password" autoComplete="current-password" required />
+            <CheckBox name="confirm" label="I understand this cannot be undone" />
+            <div className="flex flex-wrap gap-2.5">
+              <SubmitBar danger>Yes, delete it</SubmitBar>
+              <button type="button" className="btn btn-ghost" onClick={() => setAsking(false)}>
+                Keep my account
+              </button>
+            </div>
+          </ShopForm>
         </div>
       )}
     </section>
   );
 }
 
-export function DetailsTab({ profile }: { profile: Profile }) {
+export function DetailsTab({ customer }: { customer: Customer }) {
   return (
     <div className="space-y-5">
-      <ProfileCard key={profile.email} profile={profile} />
+      {customer.emailVerified && (
+        <p className="micro flex items-center gap-2">
+          <MailCheck className="h-4 w-4 text-ok" aria-hidden="true" /> {customer.email} is confirmed.
+        </p>
+      )}
+      <ProfileCard customer={customer} />
       <PasswordCard />
+      <SessionsCard />
       <DangerCard />
     </div>
   );

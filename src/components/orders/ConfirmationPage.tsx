@@ -1,20 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { Banknote, Check, Copy, Info, MessageCircle, Package, PackageSearch, PhoneCall, Truck, UserRound } from "lucide-react";
+import { Banknote, Check, Copy, MessageCircle, Package, PhoneCall, Truck, UserRound } from "lucide-react";
+import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { PageIntro } from "@/components/shop/PageIntro";
 import { TLink } from "@/components/shell/Transition";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { Notice } from "@/components/ui/Form";
-import { STORE, whatsappLink } from "@/data/store";
-import { useHydrated } from "@/hooks/useHydrated";
-import { normalizeOrderNumber, type Order } from "@/lib/commerce/orders";
+import type { Order } from "@/lib/commerce/orders";
 import { cn } from "@/lib/cn";
 import { formatDate, formatPKR } from "@/lib/format";
-import { useProfile } from "@/store/useAccountStore";
-import { useOrdersStore } from "@/store/useOrdersStore";
-import { OrderDetails, OrderItems, OrderTotals, StatusPill } from "./OrderParts";
+import { whatsappLink, type BankDetails } from "@/lib/store-settings";
+import { CancelOrder, OrderDetails, OrderItems, OrderTotals, StatusPill } from "./OrderParts";
 
 function CopyRow({ label, value, shown }: { label: string; value: string; shown?: string }) {
   const [done, setDone] = useState(false);
@@ -41,9 +36,10 @@ function CopyRow({ label, value, shown }: { label: string; value: string; shown?
   );
 }
 
-function BankCard({ order }: { order: Order }) {
-  const wa = whatsappLink(`Hello BADDIE, I have paid for order ${order.number} (${formatPKR(order.total)}). Receipt attached.`);
-  const mail = `mailto:${STORE.email}?subject=${encodeURIComponent(`Payment receipt for ${order.number}`)}`;
+function BankCard({ order, bank }: { order: Order; bank: BankDetails }) {
+  const { settings } = useCatalog();
+  const wa = whatsappLink(settings, `Hello ${settings.name}, I have paid for order ${order.number} (${formatPKR(order.total)}). Receipt attached.`);
+  const mail = `mailto:${settings.email}?subject=${encodeURIComponent(`Payment receipt for ${order.number}`)}`;
   return (
     <section className="card p-6 ring-2 !ring-flag/25 sm:p-8" aria-labelledby="bank-h">
       <h2 id="bank-h" className="flex items-center gap-3 font-display text-[1.2rem] font-bold">
@@ -57,14 +53,13 @@ function BankCard({ order }: { order: Order }) {
         once the money reaches us.
       </p>
       <dl className="mt-6 grid gap-3 sm:grid-cols-2">
-        <CopyRow label="Bank" value={STORE.bank.bankName} />
-        <CopyRow label="Account title" value={STORE.bank.accountTitle} />
-        <CopyRow label="Account number" value={STORE.bank.accountNumber} />
-        <CopyRow label="IBAN" value={STORE.bank.iban} />
+        <CopyRow label="Bank" value={bank.bankName} />
+        <CopyRow label="Account title" value={bank.accountTitle} />
+        <CopyRow label="Account number" value={bank.accountNumber} />
+        <CopyRow label="IBAN" value={bank.iban} />
         <CopyRow label="Amount" value={String(Math.round(order.total))} shown={formatPKR(order.total)} />
         <CopyRow label="Reference" value={order.number} />
       </dl>
-      <p className="micro mt-5">These account details are placeholders in the demo. Replace them in the store settings before going live.</p>
       <div className="mt-6 flex flex-wrap gap-3">
         {wa && (
           <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-solid btn-sm">
@@ -80,12 +75,13 @@ function BankCard({ order }: { order: Order }) {
 }
 
 function NextSteps({ order }: { order: Order }) {
+  const { settings } = useCatalog();
   const bank = order.paymentMethod === "bank-transfer";
   const steps = [
     {
       icon: bank ? Banknote : PhoneCall,
       title: bank ? "We wait for your transfer" : "We call to confirm",
-      text: bank ? "As soon as the money lands, we confirm the order and start packing." : `A member of the team confirms your address on ${order.shipping.phone}. ${STORE.hours}.`,
+      text: bank ? "As soon as the money lands, we confirm the order and start packing." : `A member of the team confirms your address on ${order.shipping.phone}. ${settings.hours}.`,
     },
     {
       icon: Package,
@@ -119,58 +115,16 @@ function NextSteps({ order }: { order: Order }) {
   );
 }
 
-function Loading() {
-  return (
-    <div className="page-container py-10" aria-busy="true">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="h-80 animate-pulse rounded-[1.75rem] bg-fg/[0.06]" />
-        <div className="h-80 animate-pulse rounded-[1.75rem] bg-fg/[0.06]" />
-      </div>
-    </div>
-  );
-}
-
-/** The page shown right after checkout, looked up by `?order=BD-…` in the orders saved in this browser. */
-export function ConfirmationPage() {
-  const params = useSearchParams();
-  const hydrated = useHydrated();
-  const profile = useProfile();
-  const orders = useOrdersStore((s) => s.orders);
-  const number = normalizeOrderNumber(params.get("order") ?? "");
-  const order = hydrated && number ? orders.find((o) => o.number === number) : undefined;
-
-  if (!hydrated) {
-    return (
-      <>
-        <PageIntro compact crumbs={[{ label: "Home", href: "/" }, { label: "Order confirmation" }]} eyebrow="Thank you" title={<>Order <em>placed</em></>} />
-        <Loading />
-      </>
-    );
-  }
-
-  if (!order) {
-    return (
-      <>
-        <PageIntro compact crumbs={[{ label: "Home", href: "/" }, { label: "Order confirmation" }]} eyebrow="Order" title={<>We could not find <em>that order</em></>} />
-        <div className="page-container py-12 sm:py-16">
-          <EmptyState icon={<PackageSearch strokeWidth={1.4} />} title="No order with that number here" text="Orders in this demo are saved in the browser where they were placed. If you have an order number and the email or phone you used, track it instead.">
-            <TLink href="/track-order" className="btn btn-solid btn-lg">
-              Track an order
-            </TLink>
-            <TLink href="/shop" className="btn btn-ghost btn-lg">
-              Keep shopping
-            </TLink>
-          </EmptyState>
-        </div>
-      </>
-    );
-  }
-
+/**
+ * The page shown right after checkout. The server has already checked that this browser holds the signed link for the
+ * order (or is signed in as its owner), and only hands over the bank details when the order is paid by transfer.
+ */
+export function ConfirmationPage({ order: initial, token, bank, mine, registerHref }: { order: Order; token: string | null; bank: BankDetails | null; mine: boolean; registerHref: string }) {
+  const [updated, setUpdated] = useState<Order | null>(null);
+  const order = updated ?? initial;
   const first = order.customer.name.trim().split(/\s+/)[0] || "there";
-  const bankDue = order.paymentMethod === "bank-transfer" && order.paymentStatus === "awaiting-transfer" && order.status !== "cancelled";
-  const trackHref = `/track-order?order=${encodeURIComponent(order.number)}&contact=${encodeURIComponent(order.customer.email || order.customer.phone)}`;
-  const registerHref = `/register?name=${encodeURIComponent(order.customer.name)}&email=${encodeURIComponent(order.customer.email)}&phone=${encodeURIComponent(order.customer.phone)}&next=${encodeURIComponent("/account")}`;
-  const mine = profile && (order.accountKey === profile.email.trim().toLowerCase() || order.customer.email.trim().toLowerCase() === profile.email.trim().toLowerCase());
+  const bankDue = !!bank && order.paymentMethod === "bank-transfer" && order.paymentStatus === "awaiting-transfer" && order.status !== "cancelled";
+  const trackHref = `/track-order?order=${encodeURIComponent(order.number)}${token ? `&t=${encodeURIComponent(token)}` : ""}`;
 
   return (
     <>
@@ -186,7 +140,7 @@ export function ConfirmationPage() {
         intro={
           order.status === "cancelled"
             ? `Order ${order.number} was cancelled. Nothing is on its way.`
-            : `Order ${order.number} is placed. Everything we noted down is below, and you can follow it any time with your order number.`
+            : `Order ${order.number} is placed. We have emailed the details to ${order.customer.email}, and you can follow it any time with your order number.`
         }
         aside={
           <div className="flex items-center gap-4 rounded-full bg-surface py-2.5 pl-2.5 pr-6 shadow-paper ring-1 ring-fg/5">
@@ -204,11 +158,7 @@ export function ConfirmationPage() {
 
       <div className="page-container grid items-start gap-8 pb-16 pt-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12 lg:pb-24">
         <div className="min-w-0 space-y-5">
-          <Notice tone="info" className="flex gap-3">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>This is a demo store: no payment was taken and nothing will be delivered. The order is saved in this browser only.</span>
-          </Notice>
-          {bankDue && <BankCard order={order} />}
+          {bankDue && bank && <BankCard order={order} bank={bank} />}
           {order.status !== "cancelled" && <NextSteps order={order} />}
           <section className="card p-6 sm:p-8" aria-labelledby="items-h">
             <h2 id="items-h" className="font-display text-[1.2rem] font-bold">
@@ -239,6 +189,7 @@ export function ConfirmationPage() {
               <TLink href="/shop" className="btn btn-ghost btn-lg w-full">
                 Continue shopping
               </TLink>
+              <CancelOrder order={order} token={token} onCancelled={setUpdated} className="w-full justify-center" />
             </div>
           </div>
 

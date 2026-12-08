@@ -9,14 +9,11 @@ import { Button } from "@/components/ui/Button";
 import { Pennant } from "@/components/ui/Pennant";
 import { TLink } from "@/components/shell/Transition";
 import { LazyScene } from "@/components/three/LazyScene";
-import { RED_FLAG_SPEC } from "@/components/three/vial-spec";
-import { HERO_PRODUCT, PRODUCT_BY_ID } from "@/data/catalog";
+import type { ProductSummary } from "@/data/catalog";
 import { useSectionProgress } from "@/hooks/useSectionProgress";
 import { formatPKR } from "@/lib/format";
 
 const loadHero = () => import("@/components/three/scenes/HeroScene");
-
-const PICKS = ["velvet-riot", "noir-intent", "gilded-rebel"] as const;
 
 /** A slowly turning ring of small print around a pennant: the kind of detail a perfume house puts on a box. */
 function Seal({ className }: { className?: string }) {
@@ -41,7 +38,7 @@ function Seal({ className }: { className?: string }) {
  * that turns as you scroll, the headline lifts away, and the shop arrives. Three fragrances sit on the "floor" so there
  * is something to buy before anything else happens.
  */
-export function HomeHero() {
+export function HomeHero({ hero: p, picks }: { hero: ProductSummary; picks: ProductSummary[] }) {
   const trackRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
@@ -49,8 +46,6 @@ export function HomeHero() {
   const progress = useSectionProgress(trackRef);
   /** how far down the stage the copy reaches (0..1); the bottle sits in whatever room is left beneath it on tall screens */
   const copy = useRef(0.5);
-  const p = HERO_PRODUCT;
-  const picks = PICKS.map((id) => PRODUCT_BY_ID[id]).filter(Boolean);
 
   // letters of the big wordmark rise once the intro has lifted (or straight away on a repeat visit)
   useEffect(() => {
@@ -99,13 +94,13 @@ export function HomeHero() {
           <LazyScene
             className="absolute inset-0"
             load={loadHero}
-            sceneProps={{ spec: RED_FLAG_SPEC, progress, copy }}
+            sceneProps={{ spec: p.vial, progress, copy }}
             nearMargin="40%"
             fallback={
               <div className="absolute inset-0">
                 {/* tall screens: centred in the room under the copy. wide screens: to the right of it. (same rule as the scene) */}
                 <div className="absolute left-1/2 aspect-[3/4] -translate-x-1/2 -translate-y-1/2 [height:calc((100%_-_var(--copy-b,52%))*0.84)] [top:calc((100%_+_var(--copy-b,52%))/2)] [@media(min-aspect-ratio:5/4)]:left-[67%] [@media(min-aspect-ratio:5/4)]:top-[52%] [@media(min-aspect-ratio:5/4)]:h-[96%]">
-                  <VialArt spec={RED_FLAG_SPEC} glow={false} />
+                  <VialArt spec={p.vial} glow={false} />
                 </div>
               </div>
             }
@@ -146,9 +141,9 @@ export function HomeHero() {
         <div className="page-container pointer-events-none absolute inset-x-0 top-[44%] z-20 hidden justify-end md:flex" style={{ opacity: "calc(1 - var(--p) * 3)" }}>
           <div className="flex flex-col items-end gap-8 text-right">
             <TLink href={`/product/${p.slug}`} className="pointer-events-auto block" data-cursor="View">
-              <span className="eyebrow block text-muted">The first flag</span>
+              <span className="eyebrow block text-muted">{p.isBestseller ? "Best seller" : "Featured"}</span>
               <span className="display-sm mt-1 block">{p.name}</span>
-              <span className="micro tnum">{formatPKR(p.price)} · 10 ml roll-on</span>
+              <span className="micro tnum">{formatPKR(p.salePrice ?? p.price)} · {p.format}</span>
             </TLink>
             <p className="eyebrow flex items-center gap-3 text-muted">
               Scroll, the bottle turns <ArrowDown className="h-3.5 w-3.5 animate-bounce" aria-hidden="true" />

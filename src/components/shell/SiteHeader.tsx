@@ -9,10 +9,11 @@ import { useHydrated } from "@/hooks/useHydrated";
 import { useCartPricing } from "@/lib/commerce/live";
 import { cn } from "@/lib/cn";
 import { formatPKR } from "@/lib/format";
-import { useAccountStore } from "@/store/useAccountStore";
+import { useShopper } from "@/components/shopper/ShopperProvider";
 import { useCartStore } from "@/store/useCartStore";
 import { useWishlistStore } from "@/store/useShopperStore";
 import { useUIStore } from "@/store/useUIStore";
+import { AnnouncementBar, useAnnouncement } from "./AnnouncementBar";
 import { HeaderNav } from "./MegaMenu";
 import { SearchBox } from "./SearchBox";
 import { TLink } from "./Transition";
@@ -35,8 +36,9 @@ function IconLink({ href, label, count, children, className }: { href: string; l
  * menu. It slides away while you read down and returns on any scroll up, and tells sticky toolbars elsewhere on the page
  * where it is through `data-chrome` on <html>. Search drops out under the pill, with suggestions as you type.
  */
-export function SiteHeader() {
+export function SiteHeader({ closedAnnouncement = "" }: { closedAnnouncement?: string }) {
   const pathname = usePathname();
+  const announcement = useAnnouncement(closedAnnouncement);
   const hydrated = useHydrated();
   const headerRef = useRef<HTMLElement>(null);
   const menuOpen = useUIStore((s) => s.menuOpen);
@@ -47,8 +49,7 @@ export function SiteHeader() {
   const pulse = useCartStore((s) => s.pulse);
   const totals = useCartPricing();
   const wishCount = useWishlistStore((s) => (hydrated ? s.ids.length : 0));
-  const sessionEmail = useAccountStore((s) => s.sessionEmail);
-  const profile = useAccountStore((s) => (s.sessionEmail ? s.profiles[s.sessionEmail] : undefined));
+  const profile = useShopper();
 
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -110,12 +111,13 @@ export function SiteHeader() {
     };
   }, [setSearchOpen]);
 
-  const signedIn = hydrated && !!sessionEmail && !!profile;
+  const signedIn = !!profile;
   const count = hydrated ? totals.itemCount : 0;
 
   return (
     <>
-      <header ref={headerRef} className={cn("fixed inset-x-0 top-0 z-[65] px-3 pt-3 transition-transform duration-500 ease-out-expo sm:px-5 sm:pt-4", away ? "-translate-y-[150%]" : "translate-y-0")}>
+      {announcement.visible && <AnnouncementBar announcement={announcement} away={away} />}
+      <header ref={headerRef} style={{ top: "var(--bar-h)" }} className={cn("fixed inset-x-0 z-[65] px-3 pt-3 transition-transform duration-500 ease-out-expo sm:px-5 sm:pt-4", away ? "-translate-y-[150%]" : "translate-y-0")}>
         <div
           className={cn(
             "relative mx-auto flex max-w-[calc(var(--content-max)+var(--gutter)*2)] items-center justify-between gap-3 rounded-full py-2 pl-5 pr-2 shadow-paper ring-1 ring-fg/10 backdrop-blur-xl transition-colors duration-500 sm:pl-7",
