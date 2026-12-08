@@ -1,4 +1,5 @@
 import "server-only";
+import { sameValue } from "@/lib/same-value";
 import { DEFAULT_SETTINGS, type StoreSettings } from "@/lib/store-settings";
 import { isEmail } from "@/lib/validation";
 import { isInternalHref } from "@/lib/markdown";
@@ -73,7 +74,7 @@ export async function updateSettings(ctx: Ctx, actor: Actor, patch: Partial<Omit
     const next: SettingsRecord = { ...current, ...patch, currency: "PKR", updatedAt: now.toISOString(), id: "store" };
     const problem = problemWithSettings(next, await tx.find("products"));
     if (problem) return fail(problem.error, problem.field);
-    const changed = (Object.keys(patch) as (keyof StoreSettings)[]).filter((k) => JSON.stringify(current[k]) !== JSON.stringify(next[k]));
+    const changed = (Object.keys(patch) as (keyof StoreSettings)[]).filter((k) => !sameValue(current[k], next[k]));
     if (!changed.length) return { ok: true, settings: current };
     const settings = await tx.upsert("settings", next);
     // the audit lists WHICH settings changed, never their values
@@ -95,7 +96,7 @@ export async function setupChecklist(db: Reader): Promise<SetupItem[]> {
   return [
     { id: "email", label: "Set the email that order alerts and customer replies use", done: s.email !== DEFAULT_SETTINGS.email, href: "/admin/settings#contact" },
     { id: "whatsapp", label: "Add your WhatsApp number (or leave it off on purpose)", done: s.whatsappNumber !== "", href: "/admin/settings#contact" },
-    { id: "delivery", label: "Check the delivery fees and free-delivery limit", done: JSON.stringify(s.delivery) !== JSON.stringify(DEFAULT_SETTINGS.delivery) || s.freeShippingThreshold !== DEFAULT_SETTINGS.freeShippingThreshold, href: "/admin/settings#delivery" },
+    { id: "delivery", label: "Check the delivery fees and free-delivery limit", done: !sameValue(s.delivery, DEFAULT_SETTINGS.delivery) || s.freeShippingThreshold !== DEFAULT_SETTINGS.freeShippingThreshold, href: "/admin/settings#delivery" },
     { id: "products", label: "Put at least one fragrance on sale", done: products.length > 0, href: "/admin/products" },
     { id: "team", label: "Invite a second person so the shop is not tied to one login", done: staff.filter((m) => !m.disabled).length > 1, href: "/admin/staff" },
   ];

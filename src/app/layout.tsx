@@ -7,6 +7,12 @@ import "./globals.css";
 import { getSiteUrl } from "@/lib/site";
 import { getSettings } from "@/server/web/catalog";
 
+/**
+ * Every page reads the database (the 404 page and the page titles too), so none of them is prerendered at build time. That keeps
+ * the build independent of the database, and no page ever shows what the shop held on the day it was built.
+ */
+export const dynamic = "force-dynamic";
+
 /** The name, tagline and description come from Settings (admin panel), so renaming the brand needs no code change. */
 export async function generateMetadata(): Promise<Metadata> {
   const { name, tagline, description } = await getSettings();

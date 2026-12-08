@@ -120,10 +120,17 @@ What is not built yet, so you can decide: two-factor sign-in (TOTP), and sending
 
 ## 6. Running the tests
 
-Unit tests run in a second against an in-memory database and a controllable clock:
+Unit tests run in seconds against an in-memory database and a controllable clock:
 
 ```bash
 npm test
+```
+
+The same tests can run on a real PostgreSQL server, each test in a schema of its own that is dropped afterwards (use a database you do not mind, such as a local one; not your live shop), and with records read back in PostgreSQL's key order, which needs no server:
+
+```bash
+TEST_DB=postgres TEST_DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/postgres npm test
+TEST_DB=jsonb-order npm test
 ```
 
 The browser suites drive a real Chrome through the whole shop and the whole panel. They need a running server (production build recommended) and Python Playwright (`pip install playwright`; they use the installed Google Chrome):
@@ -142,5 +149,7 @@ python3 scripts/e2e-search.py   http://localhost:3100    # the search box and th
 ```
 
 Use a throw-away data directory (as above), never your real one: the suites create products, orders, staff and coupons, and read the outbox file to follow emailed links. Each prints PASS/FAIL per step and exits non-zero on any failure.
+
+The suites above also work against a shop on PostgreSQL: start the server with `DB_DRIVER=postgres`, a `DATABASE_URL` and a throw-away `DATABASE_SCHEMA` instead of `BADDIE_DATA_DIR`, and leave `E2E_DATA_DIR` unset (the scripts then read the emailed links from the admin panel's Email outbox page). `scripts/e2e-postgres.py` is a short check made for that setup: the first-start data, a cash-on-delivery order, the owner handling it, a settings change, and (run again with `--after-restart` once the server has been restarted) that everything survived. Its header has the exact commands.
 
 One more script, `scripts/e2e-cloudinary.py`, checks pictures on Cloudinary. It needs its own server, started and built with `STORAGE_DRIVER=cloudinary` and a `CLOUDINARY_URL` (the header of the script has the exact commands). With a made-up URL it checks that the panel works and that a failed upload is reported in plain words and records nothing; with your real one and `CLOUDINARY_LIVE=1` it uploads a small picture, checks that Cloudinary serves it, deletes it and checks that it is gone.

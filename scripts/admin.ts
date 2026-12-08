@@ -8,6 +8,7 @@
  *
  * Anything it asks for can also come from the environment: ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD.
  */
+import "./load-env";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { getContext } from "@/server/context";

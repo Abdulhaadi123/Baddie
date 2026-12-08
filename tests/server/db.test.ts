@@ -1,9 +1,13 @@
 import { mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FileDatabase } from "@/server/db/file";
 import { MemoryDatabase } from "@/server/db/memory";
+import { PostgresDatabase } from "@/server/db/postgres";
+import { readPostgresSettings } from "@/server/db/postgres-config";
+import { createPgPool } from "@/server/db/postgres-pool";
+import { closeSharedPglitePool, dropSchema, sharedPglitePool, throwawaySchema } from "../pglite-pool";
 import type { Database } from "@/server/db/types";
 import { NotFound, UniqueViolation } from "@/server/db/types";
 import type { CustomerRecord, StockMovementRecord } from "@/server/db/schema";
@@ -14,9 +18,12 @@ const customer = (id: string, email: string, extra: Partial<CustomerRecord> = {}
   createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", ...extra,
 });
 
-/** The same behaviour is required of every adapter, so the suite runs against each one. */
-function contract(name: string, make: () => Promise<{ db: Database; cleanup: () => Promise<void> }>) {
-  describe(`${name} adapter`, () => {
+/**
+ * The same behaviour is required of every adapter, so the suite runs against each one.
+ * `parallel: false` is for an adapter with a single connection (PGlite), which cannot answer a read while a transaction is open.
+ */
+function contract(name: string, make: () => Promise<{ db: Database; cleanup: () => Promise<void> }>, { parallel = true, skip = false } = {}) {
+  (skip ? describe.skip : describe)(`${name} adapter`, () => {
     let db: Database;
     let cleanup: () => Promise<void>;
     beforeEach(async () => ({ db, cleanup } = await make()));
@@ -101,7 +108,7 @@ function contract(name: string, make: () => Promise<{ db: Database; cleanup: () 
       expect((await db.get("customers", "keep"))?.name).toBe("keep");
     });
 
-    it("uncommitted writes are invisible outside the transaction", async () => {
+    it.skipIf(!parallel)("uncommitted writes are invisible outside the transaction", async () => {
       let release!: () => void;
       const gate = new Promise<void>((r) => (release = r));
       const running = db.transaction(async (tx) => {
@@ -192,6 +199,36 @@ contract("file", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "baddie-db-"));
   return { db: new FileDatabase(path.join(dir, "db.json")), cleanup: () => rm(dir, { recursive: true, force: true }) };
 });
+
+contract(
+  "postgres (in-process PGlite)",
+  async () => {
+    const pool = await sharedPglitePool();
+    const schema = throwawaySchema();
+    return { db: new PostgresDatabase(pool, { schema }), cleanup: () => dropSchema(pool, schema) };
+  },
+  { parallel: false }
+);
+afterAll(closeSharedPglitePool);
+
+// Against a real server (a local Postgres, or a Supabase project made for testing): TEST_DATABASE_URL=postgresql://...
+// Each test builds its own throw-away schema and drops it afterwards, so nothing else in that database is touched.
+const REAL_SERVER = process.env.TEST_DATABASE_URL;
+contract(
+  "postgres (real server)",
+  async () => {
+    const schema = throwawaySchema();
+    const pool = createPgPool(readPostgresSettings({ DATABASE_URL: REAL_SERVER, DATABASE_SCHEMA: schema }));
+    return {
+      db: new PostgresDatabase(pool, { schema }),
+      cleanup: async () => {
+        await dropSchema(pool, schema);
+        await pool.end();
+      },
+    };
+  },
+  { skip: !REAL_SERVER }
+);
 
 describe("file adapter persistence", () => {
   let dir: string;

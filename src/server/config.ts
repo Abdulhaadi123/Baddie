@@ -11,7 +11,7 @@ export interface ServerConfig {
   isProd: boolean;
   /** where the development database, uploads and generated secrets live (git-ignored) */
   dataDir: string;
-  /** `file` (default) or `memory`. A hosted database adapter would add its own name here. */
+  /** `file` (default), `memory`, or `postgres` (`supabase` means the same: see src/server/db/postgres.ts). Another database would add its own name here. */
   dbDriver: string;
   /** `local` stores uploads on disk; `cloudinary` keeps them on Cloudinary (src/server/storage/cloudinary.ts). Another service would add its own name here. */
   storageDriver: string;

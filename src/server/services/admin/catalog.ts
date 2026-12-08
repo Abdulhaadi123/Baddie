@@ -3,6 +3,7 @@ import { SIZE_OPTIONS } from "@/data/catalog/sizes";
 import { CONCENTRATIONS, FAMILIES, GENDERS, KINDS, LINES, MOODS, type Concentration, type FamilyId, type Gender, type LineId, type MoodId, type ProductKind } from "@/data/catalog/taxonomy";
 import type { NotePyramid, ProductImage, SetItem, VariantOption } from "@/data/catalog/types";
 import { PRODUCT_STATUSES, STOCK_REASONS, TRIMS } from "@/lib/product-meta";
+import { sameValue } from "@/lib/same-value";
 import { isSlug, slugify } from "@/lib/slug";
 import { newId } from "../../auth/tokens";
 import type { Ctx } from "../../context";
@@ -75,7 +76,7 @@ export function isShopPicture(src: string, storage: Pick<MediaStorage, "publicBa
 }
 
 const changedFields = (before: object, after: object): string[] =>
-  Object.keys(after).filter((k) => JSON.stringify((before as Record<string, unknown>)[k]) !== JSON.stringify((after as Record<string, unknown>)[k]));
+  Object.keys(after).filter((k) => !sameValue((before as Record<string, unknown>)[k], (after as Record<string, unknown>)[k]));
 
 /** Rules that need only the input itself. Returns the first problem, worded for the person editing. */
 export function checkProductShape(input: ProductInput, storage: Pick<MediaStorage, "publicBase">): { ok: true } | { ok: false; error: string; field?: string } {

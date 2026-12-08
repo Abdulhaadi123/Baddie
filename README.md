@@ -42,7 +42,8 @@ Environment variables (copy `.env.example`; all optional for local development):
 | `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` | Creates the first owner at start-up when no staff exist. Remove `ADMIN_PASSWORD` afterwards. |
 | `NEXT_PUBLIC_SITE_URL` | Canonical origin for the sitemap, robots.txt, Open Graph, JSON-LD and links in emails. Falls back to Vercel's own variables, then `http://localhost:3000`. |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | Digits with country code, e.g. `923001234567`. Seeds the setting on first run; after that it is edited in the admin panel. |
-| `DB_DRIVER`, `STORAGE_DRIVER`, `MAIL_DRIVER` | Which adapters to use. Defaults: `file`, `local`, `outbox`. Tests use `memory`. |
+| `DB_DRIVER`, `STORAGE_DRIVER`, `MAIL_DRIVER` | Which adapters to use. Defaults: `file`, `local`, `outbox`. `DB_DRIVER` can also be `postgres`; tests use `memory`. |
+| `DB_DRIVER=postgres`, `DATABASE_URL` (or `POSTGRES_URL`), optional `DATABASE_SCHEMA`, `DATABASE_POOL_MAX`, `DATABASE_SSL`, `DATABASE_CA_CERT` | Keeps all the shop's data in PostgreSQL, such as a Supabase project. Needed when the server runs, not for `npm run build`. The first start creates the tables and loads the sample fragrances. Check the settings with `npm run db:check`. See [docs/ARCHITECTURE.md, section 6.1](docs/ARCHITECTURE.md#61-the-database-srcserverdbtypests). |
 | `STORAGE_DRIVER=cloudinary`, `CLOUDINARY_URL` (or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`), optional `CLOUDINARY_FOLDER` | Keeps uploaded pictures on Cloudinary and serves them from its CDN. Set them before `npm run build` as well as when the server starts. See [docs/ARCHITECTURE.md, section 6.2](docs/ARCHITECTURE.md#62-file-storage-srcserverstorage). |
 | `BADDIE_DATA_DIR` | Where the file database and local uploads live. Default `./.data`. |
 | `COOKIE_SECURE` | Session cookies are HTTPS-only in production. Set `0` only to try a production build on plain `http://localhost`. |
@@ -51,7 +52,7 @@ Environment variables (copy `.env.example`; all optional for local development):
 
 To check the 3D at each quality tier add `?gfx=off`, `?gfx=low` or `?gfx=high` to any URL (remembered for the session).
 
-> The built-in file database and local uploads are for development and for a single small server. They are not for serverless hosting (where the disk is temporary) or for several servers. Pictures can live on Cloudinary today (`STORAGE_DRIVER=cloudinary`); the database still needs a hosted adapter before launch on such hosting: [docs/ARCHITECTURE.md, section 6](docs/ARCHITECTURE.md#6-choosing-a-database-storage-and-email).
+> The built-in file database and local uploads are for development and for a single small server. They are not for serverless hosting (where the disk is temporary) or for several servers. For those, keep the data in PostgreSQL (`DB_DRIVER=postgres`, for example on Supabase) and the pictures on Cloudinary (`STORAGE_DRIVER=cloudinary`). The step-by-step is in [docs/ARCHITECTURE.md, section 6.5](docs/ARCHITECTURE.md#65-going-live-on-supabase-and-cloudinary).
 
 ## What is in it
 
@@ -102,7 +103,8 @@ src/data/               the taxonomy (scent families, moods, lines, sizes), navi
 src/store/              zustand: bag, wishlist, recently viewed, quiz, UI (browser only)
 src/proxy.ts            a quick sign-in gate in front of /admin (the real checks are in each page and action)
 public/products/        26 studio renders          public/images/   the five brand photographs
-scripts/                admin.ts (create/reset/list staff), e2e-*.py (browser suites), render-products.py
+scripts/                admin.ts (create/reset/list staff), db-check.ts and storage-check.ts (check the database and
+                        the picture storage you configured), e2e-*.py (browser suites), render-products.py
 tests/                  unit tests (in-memory database, controllable clock)
 docs/                   ARCHITECTURE.md, ADMIN.md
 ```
@@ -112,12 +114,16 @@ docs/                   ARCHITECTURE.md, ADMIN.md
 ```bash
 npm run typecheck && npm run lint
 npm test                                   # unit tests: pricing, checkout, orders, auth, staff, admin services
+TEST_DB=postgres TEST_DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/postgres npm test   # the same tests on a real PostgreSQL
+npm run db:check                           # your DATABASE_URL, end to end, in a throw-away schema (prints no passwords)
+npm run storage:check                      # your Cloudinary (or local) picture storage, end to end
 npm run build && npm start                 # or leave `npm run dev` running
 python3 scripts/e2e-flow.py     http://localhost:3000    # a shopper's whole journey
 python3 scripts/e2e-admin.py    http://localhost:3000    # every admin screen and workflow
 python3 scripts/e2e-security.py http://localhost:3000    # access control, forged requests, lockouts
 python3 scripts/e2e-search.py   http://localhost:3000    # the search box and the newsletter form
 python3 scripts/e2e-cloudinary.py http://localhost:3200  # pictures on Cloudinary (needs a server started for it, see the script)
+python3 scripts/e2e-postgres.py http://localhost:3000    # a shop running on PostgreSQL (needs a server started for it, see the script)
 ```
 
 The Python scripts drive a real Chrome (Python Playwright) against a running server, and need a throw-away data folder, so start that server with `BADDIE_DATA_DIR` pointing at an empty temporary directory and the same `ADMIN_*` variables the script expects. The exact commands are in [docs/ADMIN.md, section 6](docs/ADMIN.md#6-running-the-tests). Each prints PASS/FAIL per step and exits non-zero on any failure.

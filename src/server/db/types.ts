@@ -1,15 +1,17 @@
 /**
  * THE STORAGE CONTRACT.
  *
- * Everything the shop knows is read and written through this interface, and nothing else. Two adapters implement it today
- * (a JSON file for development and an in-memory store for tests); a Supabase/Postgres or MongoDB adapter implements the
- * same ~10 methods when you choose a database, and not one service, page or admin screen changes.
+ * Everything the shop knows is read and written through this interface, and nothing else. Three adapters implement it
+ * (a JSON file for development, an in-memory store for tests and PostgreSQL, for Supabase and the like); another database
+ * implements the same ~10 methods, and not one service, page or admin screen changes.
  *
  * What an adapter must guarantee:
  *  - `transaction` runs its callback atomically: either every write inside it is stored, or (if the callback throws) none.
  *    Transactions never interleave, so "read the stock, then subtract" inside one is safe.
  *  - `insert` / `update` / `upsert` reject with `UniqueViolation` when a field listed in `UNIQUE_FIELDS` would repeat.
  *  - Reads return copies: changing a returned record never changes what is stored.
+ *  - Do not rely on the order of an object's keys inside a record: PostgreSQL's jsonb does not keep it (arrays keep theirs).
+ *    Compare records with `sameValue` (src/lib/same-value.ts), never by their JSON text.
  *  - `find` supports equality, `in`, `ne` and range (`gt`/`gte`/`lt`/`lte`) filters on top-level fields, sorting and paging.
  */
 import type { CollectionName, Schema } from "./schema";

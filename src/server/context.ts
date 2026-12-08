@@ -4,6 +4,9 @@ import { getConfig } from "./config";
 import type { Database } from "./db/types";
 import { FileDatabase } from "./db/file";
 import { MemoryDatabase } from "./db/memory";
+import { PostgresDatabase } from "./db/postgres";
+import { readPostgresSettings } from "./db/postgres-config";
+import { createPgPool } from "./db/postgres-pool";
 import { createMailer, type Mailer } from "./mail";
 import { seedDatabase } from "./seed";
 import { createStorage, type MediaStorage } from "./storage";
@@ -25,7 +28,13 @@ export interface Ctx {
 function createDatabase(driver: string, dataDir: string): Database {
   if (driver === "file") return new FileDatabase(path.join(dataDir, "db.json"));
   if (driver === "memory") return new MemoryDatabase();
-  throw new Error(`Unknown DB_DRIVER "${driver}". Available: file, memory. To use a hosted database, implement the Database interface in src/server/db/types.ts and add it here.`);
+  // Supabase is PostgreSQL: DB_DRIVER=supabase is the same adapter under the name people look for. Nothing connects until
+  // the first query, and the tables are created then if they are not there yet.
+  if (driver === "postgres" || driver === "supabase") {
+    const settings = readPostgresSettings(process.env);
+    return new PostgresDatabase(createPgPool(settings), { schema: settings.schema, warnings: settings.warnings });
+  }
+  throw new Error(`Unknown DB_DRIVER "${driver}". Available: file, memory, postgres (also called supabase). To use another database, implement the Database interface in src/server/db/types.ts and add it here.`);
 }
 
 const g = globalThis as unknown as { __baddieCtx?: Promise<Ctx> };
