@@ -7,10 +7,10 @@
   },
   "scripts": {
     "predev": "tsx --conditions react-server scripts/migrate.ts --auto",
-    "dev": "node init && next dev",
-    "build": "node init && tsx --conditions react-server scripts/migrate.ts --on-build && next build",
+    "dev": "next dev",
+    "build": "tsx --conditions react-server scripts/migrate.ts --on-build && next build",
     "vercel-build": "tsx --conditions react-server scripts/migrate.ts --on-build && next build",
-    "start": "node init && next start",
+    "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
