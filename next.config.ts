@@ -27,6 +27,21 @@ const privateHeaders = [
   { key: "Referrer-Policy", value: "same-origin" },
 ];
 
+/**
+ * The Cloudinary account that pictures are stored in (STORAGE_DRIVER=cloudinary): CLOUDINARY_CLOUD_NAME, or the last part
+ * of CLOUDINARY_URL. Next only optimises pictures from addresses listed here, so this has to be known when the site is
+ * BUILT: set the CLOUDINARY_* values before `npm run build`, not only when the server starts. The same rule lives in
+ * src/server/storage/cloudinary.ts (this file runs before the app's code can load); a test checks the two agree.
+ */
+function cloudinaryCloud(): string | null {
+  const url = process.env.CLOUDINARY_URL?.trim();
+  const fromUrl = url ? /^cloudinary:\/\/[^:@\s/]+:[^@\s/]+@([^\s/?#]+)/.exec(url)?.[1] : "";
+  const name = process.env.CLOUDINARY_CLOUD_NAME?.trim() || fromUrl || "";
+  return /^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/.test(name) ? name : null;
+}
+
+const cloud = cloudinaryCloud();
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -38,6 +53,8 @@ const nextConfig: NextConfig = {
     deviceSizes: [360, 480, 640, 828, 1080, 1280, 1600, 1920],
     imageSizes: [64, 128, 256, 384],
     minimumCacheTTL: 60 * 60 * 24 * 30,
+    // Pictures uploaded to Cloudinary are shown from its CDN: this account's pictures only, and no query strings.
+    remotePatterns: cloud ? [{ protocol: "https", hostname: "res.cloudinary.com", port: "", pathname: `/${cloud}/image/upload/**`, search: "" }] : [],
   },
   async headers() {
     return [

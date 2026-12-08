@@ -31,7 +31,13 @@ export async function saveUpload(ctx: Ctx, actor: Actor, input: { filename: stri
 
   const now = ctx.now();
   const key = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${randomBytes(9).toString("hex")}.${info.ext}`;
-  await ctx.storage.put(key, input.bytes);
+  try {
+    await ctx.storage.put(key, input.bytes);
+  } catch (error) {
+    // A cloud service can be unreachable or refuse a call. The person gets a plain message; the reason goes to the server log.
+    console.error("[media] could not store a picture", error);
+    return { ok: false, error: "The picture could not be saved to storage right now. Please try again in a moment." };
+  }
   const media: MediaRecord = {
     id: newId("med"),
     key,
@@ -73,8 +79,15 @@ export async function deleteMedia(ctx: Ctx, actor: Actor, id: string): Promise<R
   if (!media) return { ok: false, error: "That picture no longer exists." };
   const users = await mediaUsage(ctx.db, media);
   if (users.length) return { ok: false, error: `It is used by ${users.slice(0, 3).join(", ")}${users.length > 3 ? " and more" : ""}. Choose another picture there first.` };
+  // The file goes first. If storage cannot remove it, the record stays and the same button can be pressed again; if the
+  // record could not be removed afterwards, pressing it again finds the file already gone, which counts as removed.
+  try {
+    await ctx.storage.delete(media.key);
+  } catch (error) {
+    console.error("[media] could not remove a picture from storage", error);
+    return { ok: false, error: "The picture could not be removed from storage right now. Please try again in a moment." };
+  }
   await ctx.db.delete("media", id);
-  await ctx.storage.delete(media.key);
   await writeAudit(ctx.db, actor, { action: "media.delete", entity: "media", entityId: id, summary: `Deleted ${media.filename}` }, ctx.now());
   return { ok: true };
 }

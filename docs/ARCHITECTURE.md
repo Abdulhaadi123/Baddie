@@ -133,7 +133,7 @@ Rules the code relies on:
 
 ## 6. Choosing a database, storage and email
 
-This is the part waiting on your choices. Nothing in the app knows where data lives; it only calls three interfaces, each with a development adapter and a memory adapter for tests.
+This is the part waiting on your choices. Nothing in the app knows where data lives; it only calls three interfaces, each with a development adapter and a memory adapter for tests. File storage also has a Cloudinary adapter (6.2); the database and email still have only their development adapters.
 
 ### 6.1 The database (`src/server/db/types.ts`)
 
@@ -165,13 +165,30 @@ To add one (for example Postgres or MongoDB):
 
 Notes for a hosted database: use a pooled or HTTP-based connection on serverless hosts. A few screens do their filtering or totals in application code, which is fine for thousands of orders and should move into queries as the shop grows: `listCustomerOrders` filters by email in memory (add a lower-cased email column or index to the orders table), and the admin order search, the customer search and the dashboard figures read lists and count them (use `count` with filters, grouped queries, or a materialised daily-sales table).
 
-### 6.2 File storage (`src/server/storage/index.ts`)
+### 6.2 File storage (`src/server/storage/`)
 
 ```ts
-interface MediaStorage { driver; put(key, data); get(key); delete(key); urlFor(key) }
+interface MediaStorage { driver; publicBase; put(key, data); get(key); delete(key); urlFor(key) }
 ```
 
-Product and collection pictures are uploaded in the panel, checked by their content (PNG, JPEG, WebP or GIF, at most 5 MB, never SVG), given a random key such as `2026/12/k3j2h1x9.png` and stored through `put`. Pages use `urlFor(key)`. The local driver writes under `<data dir>/uploads` and serves through `/media/[...key]`. To use S3, Cloudflare R2, Supabase Storage or Cloudinary, add a class that implements the four methods, return a CDN address from `urlFor` (so the image never passes through the app server), and select it with `STORAGE_DRIVER` in `createStorage`. Keys are validated by `isSafeKey` before any driver sees them.
+Product and collection pictures are uploaded in the panel, checked by their content (PNG, JPEG, WebP or GIF, at most 5 MB, never SVG), given a random key such as `2026/12/k3j2h1x9.png` and stored through `put`. Pages use `urlFor(key)`, which is always `publicBase` plus the key. Keys are validated by `isSafeKey` before any driver sees them. `STORAGE_DRIVER` picks the driver:
+
+* `local` (the default) writes under `<data dir>/uploads` and serves through `/media/[...key]`. It is for development and for one small server with a persistent disk.
+* `cloudinary` keeps the pictures on [Cloudinary](https://cloudinary.com) and serves them from its CDN. Details below.
+* `memory` is for the tests.
+
+**Cloudinary** (`cloudinary.ts`). Set `STORAGE_DRIVER=cloudinary` and give it the account, either as the one line from the Cloudinary dashboard, `CLOUDINARY_URL=cloudinary://API_KEY:API_SECRET@CLOUD_NAME`, or as `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` (these win when both are set). `CLOUDINARY_FOLDER` (default `baddie`) is the folder the shop's pictures go in, so an account shared with other things stays tidy. A missing or odd value stops the server with a message that names the variable; the message never repeats the secret.
+
+* `put` sends one signed `POST` to `https://api.cloudinary.com/v1_1/<cloud>/image/upload` with the file, the public id `<folder>/2026/12/k3j2h1x9` (Cloudinary adds the file type back in the address), a timestamp, the API key and a SHA-1 signature of those fields plus the secret. The secret itself is never sent. `allowed_formats` is part of the signed request, so Cloudinary itself refuses anything but the four image types, even if the shop's own check were bypassed.
+* `urlFor` returns `https://res.cloudinary.com/<cloud>/image/upload/<folder>/<key>`: shoppers get the picture from Cloudinary's CDN and the app server is not in the way. Next.js optimises it like any other image, so `next.config.ts` allows exactly that account's address and nothing else on `res.cloudinary.com`. That list is fixed when the site is built, so **set the `CLOUDINARY_*` variables before `npm run build`**, not only when the server starts.
+* `delete` calls the `destroy` endpoint, signed, with `invalidate` so the CDN forgets its copy. A picture that is already gone counts as deleted.
+* `get` fetches the picture from the CDN. It exists for `/media/<key>` addresses saved earlier; new pictures are never served through it.
+* When Cloudinary cannot be reached, is slow (30 seconds for an upload, 15 for anything else) or refuses a call, the panel says the picture "could not be saved to storage right now" (or "removed") and the real reason goes to the server log. A failed upload records nothing, and a picture whose file could not be removed keeps its record, so the same button works again later.
+* The product form accepts a picture from the shop's own folders, from `/media/<key>`, or from the current driver's `publicBase`. Any other address (another site, another Cloudinary account or folder, `http`, a query string) is refused, because `next.config.ts` only allows the shop's own.
+
+Switching drivers does not move files. Pictures uploaded earlier stay where they were saved, and a product that uses one keeps working only while that storage still serves it. On a new shop choose before uploading; otherwise upload the pictures again (the Pictures page lists what is there).
+
+*What was and was not checked.* The calls follow Cloudinary's published REST documentation, and the signing code reproduces the worked examples in it exactly. The driver is covered by unit tests against a pretend Cloudinary that enforces account, API key, timestamp, signature and allowed file types the way the real service does, by a browser run against a real production build (the failure path: with no network the panel reports the problem in plain words and records nothing) and by mutation checks (twenty deliberate breakages, all caught). **It has not been run against a live Cloudinary account**, because none was available. `CLOUDINARY_LIVE=1 python3 scripts/e2e-cloudinary.py <url>` does the real round trip with your account: upload, thumbnail from Cloudinary, delete. The signature uses SHA-1, which every account accepts unless it was restricted to SHA-256 only; for such an account change `sha1` to `sha256` in `signCloudinaryParams` (also untested).
 
 ### 6.3 Email (`src/server/mail/index.ts`)
 
@@ -186,7 +203,8 @@ Order confirmations, status updates, verification and reset links and staff invi
 * Set `AUTH_SECRET` (32 or more random characters), `NEXT_PUBLIC_SITE_URL`, and the first owner (`ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD`, then remove the password).
 * Set `TRUST_PROXY` to the number of proxies in front of the server (Vercel is detected), or per-address rate limits will see only the proxy's address.
 * Leave `COOKIE_SECURE` unset in production: session cookies become HTTPS-only and use the `__Host-` prefix.
-* The built-in file database and local uploads need a persistent, single-instance disk. They are not for serverless hosts or more than one server; that is the reason to choose a hosted database and storage first.
+* The built-in file database needs a persistent, single-instance disk and is not for serverless hosts or more than one server, so a hosted database is the choice still open. Local uploads have the same limit: for pictures use `STORAGE_DRIVER=cloudinary` (6.2), and set the `CLOUDINARY_*` variables for the build as well as for the running server.
+
 * Back up the database, and keep the audit log.
 
 ### 6.5 Payments (cash on delivery only)
@@ -250,7 +268,7 @@ What was **not** tested: real devices and real GPUs (WebGL ran on software rende
 
 ## 12. Known follow-ups
 
-* **Choose and connect the database, file storage and email service** (section 6).
+* **Choose and connect the database and the email service** (section 6). File storage has a Cloudinary driver (6.2) that still needs its first run against a real account.
 * **Two-factor sign-in** (TOTP) for staff, and a real payment flow, are not built.
 * **25 lint warnings.** `eslint.config.mjs` downgrades three React Compiler rules from `eslint-plugin-react-hooks` (`immutability`, `refs`, `set-state-in-effect`) from errors to warnings, because the project does not use the React Compiler and its 3D and animation code writes to three.js and GSAP objects by design. By rule: 11 `immutability`, 6 `refs`, 8 `set-state-in-effect`. By file: `three/scenes/UnboxingScene.tsx` 7, `checkout/CheckoutPage.tsx` 4, `three/scenes/ProductViewerScene.tsx` 3, `unbox/UnboxingExperience.tsx` 2, `product/ProductGallery.tsx` 2, `product/QuickView.tsx` 2, `shop/ShopClient.tsx` 2, `three/Bottle.tsx` 1, `three/LazyScene.tsx` 1, `shopper/ShopperProvider.tsx` 1. Everything behaves correctly in the end-to-end runs, and moving these to state or `key` resets would clear the warnings.
 * The brand photographs are 854 px wide (WhatsApp exports). Replace them with originals before using them full-bleed on large screens; the wordmark is a redraw and should be replaced with the real vector.

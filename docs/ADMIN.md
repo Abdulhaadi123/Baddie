@@ -76,6 +76,8 @@ Team, then Invite someone: name, email and a role. The person gets an email with
 
 **Products.** New products start as drafts and stay hidden until put on sale ("Hide" and "Publish" are one click in the list). Each has a name, optional web address, tagline, kind, line, gender, concentration, SKU, price and optional sale price, sizes with their own stock, notes (top, heart, base), colours for the bottle, badges, pictures (upload, reorder, alt text) and, for sets, what is inside. Archived products disappear from the shop but keep their order history; a product with orders cannot be deleted, only archived.
 
+**Pictures** (owners and managers) is the library of everything uploaded: a thumbnail, the size in pixels and bytes, where each picture is used, and a Delete button that is offered only for a picture no product uses. Uploads go where `STORAGE_DRIVER` says: this server's disk while developing, or Cloudinary (see ARCHITECTURE.md section 6.2). If the storage service cannot be reached, the panel says the picture could not be saved or removed right now and changes nothing, so try again in a moment.
+
 **Inventory** shows stock size by size and flags anything at or below the low-stock level (5 to begin with, changed under Settings). Each size has its own form: add, remove or set a count, with a reason (new stock arrived, returned by a customer, damaged or lost, count correction) recorded in the stock history. A reason has to match the change, so "new stock arrived" cannot be used to take stock away.
 
 **Collections and categories** are the groupings on the home page and in the menus. A collection or category can be switched off without deleting it.
@@ -109,7 +111,7 @@ Team, then Invite someone: name, email and a role. The person gets an email with
 * Passwords are hashed with scrypt and a per-password salt; never stored or logged in readable form. Staff need 12 characters, shoppers 8.
 * The server checks the session and the role on every admin page, every form submission and every download. The small gate in `src/proxy.ts` only saves signed-out visitors a round trip; it is not the check.
 * Forms are Server Actions, which Next.js already protects with an origin check. The routes under `/api/admin/` apply the same rule to every request that is not a plain read: one that comes from another site is refused.
-* Uploaded pictures are checked by their content (PNG, JPEG, WebP or GIF only, 5 MB at most; SVG is refused because it can carry script) and stored under random names.
+* Uploaded pictures are checked by their content (PNG, JPEG, WebP or GIF only, 5 MB at most; SVG is refused because it can carry script) and stored under random names, on this server's disk or on Cloudinary when that is switched on.
 * Sign-in, password reset, registration and the contact form are rate limited, and the counters live in the database, so they hold across restarts.
 * Pages that show private data are rendered per request, never cached, and the admin is marked `noindex`.
 * Order links in emails are signed; the tracking page also accepts an order number with the email or phone used at checkout.
@@ -139,3 +141,5 @@ python3 scripts/e2e-security.py http://localhost:3100    # access control, forge
 ```
 
 Use a throw-away data directory (as above), never your real one: the suites create products, orders, staff and coupons, and read the outbox file to follow emailed links. Each prints PASS/FAIL per step and exits non-zero on any failure.
+
+A fourth script, `scripts/e2e-cloudinary.py`, checks pictures on Cloudinary. It needs its own server, started and built with `STORAGE_DRIVER=cloudinary` and a `CLOUDINARY_URL` (the header of the script has the exact commands). With a made-up URL it checks that the panel works and that a failed upload is reported in plain words and records nothing; with your real one and `CLOUDINARY_LIVE=1` it uploads a small picture, checks that Cloudinary serves it, deletes it and checks that it is gone.

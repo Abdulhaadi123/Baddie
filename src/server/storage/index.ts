@@ -1,30 +1,18 @@
 import "server-only";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { MIME_BY_EXT } from "./image";
+import { CloudinaryStorage, readCloudinaryConfig, type Env } from "./cloudinary";
+import { contentTypeOf, isSafeKey, type MediaStorage } from "./types";
 
 /**
- * File storage for uploaded pictures. The admin panel and the `/media/...` route only use this interface, so moving
- * uploads to S3, Cloudflare R2, Supabase Storage or Cloudinary means adding one class here and choosing it with
- * STORAGE_DRIVER in `createStorage`. Keys look like `2026/12/k3j2h1x9.png`.
+ * The storage drivers and the function that picks one (`createStorage`, driven by STORAGE_DRIVER). The interface they all
+ * implement, `MediaStorage`, lives in `types.ts`; Cloudinary is in `cloudinary.ts`.
  */
-export interface MediaStorage {
-  readonly driver: string;
-  put(key: string, data: Buffer): Promise<void>;
-  get(key: string): Promise<{ data: Buffer; contentType: string } | null>;
-  delete(key: string): Promise<void>;
-  /** the address pages use for this file (served by app/media/[...key]/route.ts for the local driver) */
-  urlFor(key: string): string;
-}
-
-/** Only plain, relative, lower-case keys: no dot segments, no leading slash, no odd characters. */
-export const isSafeKey = (key: string): boolean =>
-  /^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*\.(png|jpg|jpeg|webp|gif)$/.test(key) && key.length <= 120;
-
-const contentTypeOf = (key: string) => MIME_BY_EXT[key.split(".").pop() ?? ""] ?? "application/octet-stream";
+export { isSafeKey, type MediaStorage };
 
 export class LocalStorage implements MediaStorage {
   readonly driver = "local";
+  readonly publicBase = "/media/";
   constructor(private readonly root: string) {}
 
   private resolve(key: string): string {
@@ -55,13 +43,14 @@ export class LocalStorage implements MediaStorage {
   }
 
   urlFor(key: string) {
-    return `/media/${key}`;
+    return this.publicBase + key;
   }
 }
 
 /** Keeps files in memory. Used by the tests. */
 export class MemoryStorage implements MediaStorage {
   readonly driver = "memory";
+  readonly publicBase = "/media/";
   readonly files = new Map<string, Buffer>();
   async put(key: string, data: Buffer) {
     if (!isSafeKey(key)) throw new Error("Invalid media key");
@@ -75,12 +64,14 @@ export class MemoryStorage implements MediaStorage {
     this.files.delete(key);
   }
   urlFor(key: string) {
-    return `/media/${key}`;
+    return this.publicBase + key;
   }
 }
 
-export function createStorage(driver: string, dataDir: string): MediaStorage {
+/** `env` is where Cloudinary's settings are read from; the server passes the real environment, tests pass their own. */
+export function createStorage(driver: string, dataDir: string, env: Env = process.env): MediaStorage {
   if (driver === "local") return new LocalStorage(path.join(dataDir, "uploads"));
+  if (driver === "cloudinary") return new CloudinaryStorage(readCloudinaryConfig(env));
   if (driver === "memory") return new MemoryStorage();
-  throw new Error(`Unknown STORAGE_DRIVER "${driver}". Available: local, memory. To use cloud storage, add a MediaStorage implementation in src/server/storage/index.ts.`);
+  throw new Error(`Unknown STORAGE_DRIVER "${driver}". Available: local, cloudinary, memory. To use another service, add a MediaStorage implementation in src/server/storage/ and choose it in createStorage.`);
 }

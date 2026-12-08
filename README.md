@@ -43,14 +43,15 @@ Environment variables (copy `.env.example`; all optional for local development):
 | `NEXT_PUBLIC_SITE_URL` | Canonical origin for the sitemap, robots.txt, Open Graph, JSON-LD and links in emails. Falls back to Vercel's own variables, then `http://localhost:3000`. |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | Digits with country code, e.g. `923001234567`. Seeds the setting on first run; after that it is edited in the admin panel. |
 | `DB_DRIVER`, `STORAGE_DRIVER`, `MAIL_DRIVER` | Which adapters to use. Defaults: `file`, `local`, `outbox`. Tests use `memory`. |
-| `BADDIE_DATA_DIR` | Where the file database and uploads live. Default `./.data`. |
+| `STORAGE_DRIVER=cloudinary`, `CLOUDINARY_URL` (or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`), optional `CLOUDINARY_FOLDER` | Keeps uploaded pictures on Cloudinary and serves them from its CDN. Set them before `npm run build` as well as when the server starts. See [docs/ARCHITECTURE.md, section 6.2](docs/ARCHITECTURE.md#62-file-storage-srcserverstorage). |
+| `BADDIE_DATA_DIR` | Where the file database and local uploads live. Default `./.data`. |
 | `COOKIE_SECURE` | Session cookies are HTTPS-only in production. Set `0` only to try a production build on plain `http://localhost`. |
 | `TRUST_PROXY` | Number of reverse proxies in front of the server whose forwarded address may be believed (per-address rate limits). Default `0`; Vercel is detected. |
 | `NEXT_PUBLIC_QA` | `1` turns on the `/qa/*` routes the product-render pipeline uses. They return 404 otherwise. |
 
 To check the 3D at each quality tier add `?gfx=off`, `?gfx=low` or `?gfx=high` to any URL (remembered for the session).
 
-> The built-in file database and local uploads are for development and for a single small server. They are not for serverless hosting (where the disk is temporary) or for several servers. Choose a hosted database and file storage before launch: [docs/ARCHITECTURE.md, section 6](docs/ARCHITECTURE.md#6-choosing-a-database-storage-and-email).
+> The built-in file database and local uploads are for development and for a single small server. They are not for serverless hosting (where the disk is temporary) or for several servers. Pictures can live on Cloudinary today (`STORAGE_DRIVER=cloudinary`); the database still needs a hosted adapter before launch on such hosting: [docs/ARCHITECTURE.md, section 6](docs/ARCHITECTURE.md#6-choosing-a-database-storage-and-email).
 
 ## What is in it
 
@@ -88,7 +89,7 @@ The first run seeds `BADDIE10` (10% off, min. Rs 3,000), `FREESHIP` (free standa
 src/app/(store)/        every customer page and its Server Actions (cart, checkout, account, tracking)
 src/app/(admin)/admin/  the admin panel: (auth) sign-in pages, (panel) every screen, (print) packing slip
 src/app/api/            contact, newsletter and the admin's upload/download routes
-src/app/media/          serves uploaded pictures (local storage driver)
+src/app/media/          serves uploaded pictures (local storage driver; a fallback for Cloudinary)
 src/app/(qa)/qa/        render pipeline routes, 404 unless NEXT_PUBLIC_QA=1
 src/server/             db (contract, file + memory adapters, data model), auth (sessions, roles, passwords,
                         rate limits), services (all business rules), mail, storage, seed, web (form helpers)
@@ -115,6 +116,7 @@ npm run build && npm start                 # or leave `npm run dev` running
 python3 scripts/e2e-flow.py     http://localhost:3000    # a shopper's whole journey
 python3 scripts/e2e-admin.py    http://localhost:3000    # every admin screen and workflow
 python3 scripts/e2e-security.py http://localhost:3000    # access control, forged requests, lockouts
+python3 scripts/e2e-cloudinary.py http://localhost:3200  # pictures on Cloudinary (needs a server started for it, see the script)
 ```
 
 The three Python scripts drive a real Chrome (Python Playwright) against a running server, and need a throw-away data folder, so start that server with `BADDIE_DATA_DIR` pointing at an empty temporary directory and the same `ADMIN_*` variables the script expects. The exact commands are in [docs/ADMIN.md, section 6](docs/ADMIN.md#6-running-the-tests). Each prints PASS/FAIL per step and exits non-zero on any failure.

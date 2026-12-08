@@ -8,6 +8,7 @@ import { newId } from "../../auth/tokens";
 import type { Ctx } from "../../context";
 import { UniqueViolation, type Reader } from "../../db/types";
 import type { CategoryRecord, CollectionRecord, ProductRecord, ProductStatus, StockMovementRecord } from "../../db/schema";
+import { isSafeKey, type MediaStorage } from "../../storage";
 import { writeAudit, type Actor } from "../audit";
 import type { Result } from "../staff";
 
@@ -63,14 +64,21 @@ export interface ProductInput {
 
 const fail = (error: string, field?: string): { ok: false; error: string; field?: string } => ({ ok: false, error, field });
 
-/** A picture must live on this site (an upload or a bundled image): outside addresses would need configuring in next.config. */
-export const isLocalImagePath = (src: string): boolean => /^\/(media|products|images)\/[A-Za-z0-9/_.-]+$/.test(src) && !src.includes("..");
+/**
+ * A picture must come from somewhere the shop controls: its own folders, an upload served by this site (`/media/...`), or
+ * the address the current storage serves uploads from (the Cloudinary folder, say). Any other address is refused, because
+ * pages would otherwise load images from whatever site a form named, and next.config only allows the shop's own places.
+ */
+export function isShopPicture(src: string, storage: Pick<MediaStorage, "publicBase">): boolean {
+  if (/^\/(products|images)\/[A-Za-z0-9/_.-]+$/.test(src) && !src.includes("..")) return true;
+  return ["/media/", storage.publicBase].some((base) => src.startsWith(base) && isSafeKey(src.slice(base.length)));
+}
 
 const changedFields = (before: object, after: object): string[] =>
   Object.keys(after).filter((k) => JSON.stringify((before as Record<string, unknown>)[k]) !== JSON.stringify((after as Record<string, unknown>)[k]));
 
 /** Rules that need only the input itself. Returns the first problem, worded for the person editing. */
-export function checkProductShape(input: ProductInput): { ok: true } | { ok: false; error: string; field?: string } {
+export function checkProductShape(input: ProductInput, storage: Pick<MediaStorage, "publicBase">): { ok: true } | { ok: false; error: string; field?: string } {
   if (!isSlug(input.slug) || input.slug.length > 60) return fail("The web address can use lower-case letters, numbers and dashes only (like velvet-riot).", "slug");
   if (!LINES.some((l) => l.id === input.line)) return fail("Choose a line.", "line");
   if (!GENDERS.some((g) => g.id === input.gender)) return fail("Choose who it is for.", "gender");
@@ -81,9 +89,9 @@ export function checkProductShape(input: ProductInput): { ok: true } | { ok: fal
   if (input.moods.some((m) => !MOODS.some((x) => x.id === m)) || input.moods.length > 3) return fail("Pick up to three moods.", "moods");
   if (input.price < 1) return fail("Enter the price in rupees.", "price");
   if (input.salePrice !== null && (input.salePrice < 1 || input.salePrice >= input.price)) return fail("The sale price must be lower than the normal price.", "salePrice");
-  if (input.image && !isLocalImagePath(input.image.src)) return fail("The main picture must be one uploaded here or from the shop’s own folders.", "image");
+  if (input.image && !isShopPicture(input.image.src, storage)) return fail("The main picture must be one uploaded here or from the shop’s own folders.", "image");
   if (input.gallery.length > 8) return fail("The gallery holds up to 8 pictures.", "gallery");
-  if (input.gallery.some((g) => !isLocalImagePath(g.src))) return fail("Gallery pictures must be uploaded here or come from the shop’s own folders.", "gallery");
+  if (input.gallery.some((g) => !isShopPicture(g.src, storage))) return fail("Gallery pictures must be uploaded here or come from the shop’s own folders.", "gallery");
 
   const isSet = input.kind !== "fragrance";
   if (isSet !== (input.line === "set")) return fail(isSet ? "Gift sets and discovery sets belong to the “Sets” line." : "A single fragrance cannot be in the “Sets” line.", "line");
@@ -186,7 +194,7 @@ export async function productFormData(db: Reader): Promise<{ fragrances: { id: s
 export const standardSizes = (line: LineId): VariantOption[] => (line === "set" ? [] : SIZE_OPTIONS[line].map((o) => ({ ...o, stock: 0 })));
 
 export async function saveProduct(ctx: Ctx, actor: Actor, id: string | null, input: ProductInput): Promise<Result<{ product: ProductRecord }>> {
-  const shape = checkProductShape(input);
+  const shape = checkProductShape(input, ctx.storage);
   if (!shape.ok) return shape;
   const inShop = await checkProductAgainstShop(ctx.db, id, input);
   if (!inShop.ok) return inShop;

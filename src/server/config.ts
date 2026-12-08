@@ -13,7 +13,7 @@ export interface ServerConfig {
   dataDir: string;
   /** `file` (default) or `memory`. A hosted database adapter would add its own name here. */
   dbDriver: string;
-  /** `local` stores uploads on disk. A cloud storage adapter would add its own name here. */
+  /** `local` stores uploads on disk; `cloudinary` keeps them on Cloudinary (src/server/storage/cloudinary.ts). Another service would add its own name here. */
   storageDriver: string;
   /** `outbox` records emails in the admin panel instead of sending them; a real provider adds its own name here. */
   mailDriver: string;
