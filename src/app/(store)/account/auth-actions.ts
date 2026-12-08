@@ -69,6 +69,9 @@ export async function logoutAction(): Promise<void> {
 }
 
 const RESET_SENT = "If there is an account with that email, we have sent a link to choose a new password. It works for one hour. Check your spam folder too.";
+/** Said while the shop cannot deliver email: true for every address, so it still does not reveal who has an account. */
+const RESET_NOT_SENT = "Email sending is not set up on this shop yet, so no link could be delivered. Please send us a message from the Contact page and we will help you get back into your account.";
+const VERIFY_NOT_SENT = "Email sending is not set up on this shop yet, so no link could be delivered. Please send us a message from the Contact page and we will help.";
 
 export async function forgotPasswordAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const form = readForm(formData);
@@ -77,7 +80,7 @@ export async function forgotPasswordAction(_previous: FormState, formData: FormD
   const [ctx, info] = await Promise.all([getContext(), clientInfo()]);
   await requestCustomerPasswordReset(ctx, { email, ip: info.ip });
   // the same answer whether or not the address has an account
-  return done(RESET_SENT, { values: { email } });
+  return done(ctx.mailer.delivers ? RESET_SENT : RESET_NOT_SENT, { values: { email } });
 }
 
 export async function resetPasswordAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -107,5 +110,6 @@ export async function resendVerificationAction(): Promise<FormState> {
   if (!auth.ok) return fail(auth.error);
   const result = await resendVerification(auth.ctx, auth.customer.id);
   if (!result.ok) return fail(result.error);
-  return done(auth.customer.emailVerified ? "Your email address is already confirmed." : `We have sent a new link to ${auth.customer.email}.`);
+  if (auth.customer.emailVerified) return done("Your email address is already confirmed.");
+  return done(auth.ctx.mailer.delivers ? `We have sent a new link to ${auth.customer.email}.` : VERIFY_NOT_SENT);
 }

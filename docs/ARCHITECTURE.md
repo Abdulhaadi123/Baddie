@@ -221,7 +221,7 @@ Switching drivers does not move files. Pictures uploaded earlier stay where they
 interface Mailer { driver; send({ to, subject, text, kind }) }
 ```
 
-Order confirmations, status updates, verification and reset links and staff invitations all go through `send`. The `outbox` driver stores them and the owner reads them under Email outbox. For real delivery add a class (Resend, Postmark, SMTP, SES...) and select it with `MAIL_DRIVER`. The messages are plain text built in the services (`order-mail.ts`, `customers.ts`, `staff.ts`), with links made from `ctx.siteUrl`, so set `NEXT_PUBLIC_SITE_URL` to the real address. Keep the one-time link lifetimes (reset 1 hour, staff invitation 72 hours) in mind when choosing a provider's delivery delay.
+Order confirmations, status updates, verification and reset links and staff invitations all go through `send`. The `outbox` driver stores them and the owner reads them under Email outbox. For real delivery add a class (Resend, Postmark, SMTP, SES...) and select it with `MAIL_DRIVER`. Give the class `delivers = true`: every screen that says "we emailed you" (order confirmation, password reset, email confirmation, staff invitations) reads `ctx.mailer.delivers` and, while it is false, says what is true instead (nothing was delivered) and points to the Contact page or the Email outbox. The messages are plain text built in the services (`order-mail.ts`, `customers.ts`, `staff.ts`), with links made from `ctx.siteUrl`, so set `NEXT_PUBLIC_SITE_URL` to the real address. Keep the one-time link lifetimes (reset 1 hour, staff invitation 72 hours) in mind when choosing a provider's delivery delay.
 
 ### 6.4 Hosting checklist
 
@@ -230,6 +230,7 @@ Order confirmations, status updates, verification and reset links and staff invi
 * Leave `COOKIE_SECURE` unset in production: session cookies become HTTPS-only and use the `__Host-` prefix.
 * The built-in file database and local uploads need a persistent, single-instance disk and are not for serverless hosts or more than one server. Use `DB_DRIVER=postgres` (6.1) for the data and `STORAGE_DRIVER=cloudinary` (6.2) for the pictures. `DB_DRIVER` and `DATABASE_URL` are read when the server runs (a build needs no database); the `CLOUDINARY_*` variables must be set for the build as well as for the running server.
 
+* Keep the hosting region next to the database. Every page and every order makes several database round trips, so a database an ocean away adds seconds (a checkout took about 7 seconds with the functions in Washington and the database in Tokyo). `vercel.json` sets `"regions": ["hnd1"]` (Vercel Tokyo) because the shop's Supabase project is in `ap-northeast-1` (Tokyo). If the database moves, change both together.
 * Back up the database, and keep the audit log.
 
 ### 6.5 Going live on Supabase and Cloudinary

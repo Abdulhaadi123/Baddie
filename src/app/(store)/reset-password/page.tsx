@@ -14,7 +14,8 @@ export const metadata: Metadata = { title: "Choose a new password", robots: { in
 export default async function ResetPasswordRoute({ searchParams }: { searchParams: SearchParams }) {
   const token = first((await searchParams).token);
   // only looks at the link; using it up happens when the form is sent
-  const valid = token ? await isCustomerResetTokenValid(await getContext(), token) : false;
+  const ctx = await getContext();
+  const valid = token ? await isCustomerResetTokenValid(ctx, token) : false;
   return (
     <>
       <PageIntro compact crumbs={[{ label: "Home", href: "/" }, { label: "Log in", href: "/login" }, { label: "New password" }]} eyebrow="Account" title={<>New <em>password</em></>} />
@@ -23,7 +24,7 @@ export default async function ResetPasswordRoute({ searchParams }: { searchParam
           <ResetForm token={token} />
         ) : (
           <div>
-            <AuthHeading title={<>This link <em>has expired</em></>} text="Password links work once and for one hour. Ask for a fresh one and we will email it straight away." />
+            <AuthHeading title={<>This link <em>has expired</em></>} text={ctx.mailer.delivers ? "Password links work once and for one hour. Ask for a fresh one and we will email it straight away." : "Password links work once and for one hour. Email sending is not set up on this shop yet, so please send us a message from the Contact page and we will help."} />
             <TLink href="/forgot-password" className="btn btn-solid btn-lg">
               Send me a new link
             </TLink>

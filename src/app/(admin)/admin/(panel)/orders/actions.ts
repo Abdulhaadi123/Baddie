@@ -61,5 +61,5 @@ export const resendAction = adminAction("orders:update", async (call, formData) 
   const p = parse(z.object({ id }), form);
   if (!p.ok) return p.state;
   const result = await resendOrderEmail(call.ctx, call.actor, p.data.id);
-  return outcome(result, form, "Confirmation email sent again.");
+  return outcome(result, form, call.ctx.mailer.delivers ? "Confirmation email sent again." : "Confirmation email saved in the Email outbox. Email sending is not connected, so it was not delivered.");
 });

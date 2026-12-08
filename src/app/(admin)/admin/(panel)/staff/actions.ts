@@ -11,7 +11,7 @@ import { done, fail, flag, outcome, parse, readForm, text } from "@/server/web/f
 const id = z.string().min(1).max(60);
 const role = z.enum(ROLES.map((r) => r.id) as [StaffRole, ...StaffRole[]], { error: "Choose a role." });
 
-/** Creates the account and answers with the one-time link, which the screen shows once (it is also emailed). */
+/** Creates the account and answers with the one-time link, which the screen shows once (it is also emailed when email sending is connected). */
 export const inviteStaffAction = adminAction("staff:manage", async (call, formData) => {
   const form = readForm(formData);
   const p = parse(z.object({ name: text("their name", { min: 2, max: 80 }), email: text("their email", { min: 3, max: 200 }), role }), form);
@@ -19,7 +19,8 @@ export const inviteStaffAction = adminAction("staff:manage", async (call, formDa
   const result = await inviteStaff(call.ctx, call.actor, p.data);
   if (!result.ok) return outcome(result, form, "");
   refresh();
-  return done(`Invitation sent to ${result.staff.email}.`, { data: { inviteUrl: result.inviteUrl, email: result.staff.email } });
+  const sent = call.ctx.mailer.delivers;
+  return done(sent ? `Invitation sent to ${result.staff.email}.` : `Account created for ${result.staff.email}. Email sending is not connected, so send them the link below yourself.`, { data: { inviteUrl: result.inviteUrl, email: result.staff.email, emailed: sent ? "yes" : "no" } });
 });
 
 export const saveStaffAction = adminAction("staff:manage", async (call, formData) => {
@@ -45,5 +46,5 @@ export const resetStaffAccessAction = adminAction("staff:manage", async (call, f
   const result = await resetStaffAccess(call.ctx, call.actor, p.data.id);
   if (!result.ok) return fail(result.error);
   refresh();
-  return done("They are signed out everywhere and have a new link.", { data: { inviteUrl: result.inviteUrl } });
+  return done("They are signed out everywhere and have a new link.", { data: { inviteUrl: result.inviteUrl, emailed: call.ctx.mailer.delivers ? "yes" : "no" } });
 });

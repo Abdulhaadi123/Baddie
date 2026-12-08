@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CircleCheck, MailCheck } from "lucide-react";
+import { CircleCheck, MailCheck, MailWarning } from "lucide-react";
 import { forgotPasswordAction, loginAction, registerAction, resetPasswordAction, verifyEmailAction } from "@/app/(store)/account/auth-actions";
 import { TLink } from "@/components/shell/Transition";
 import { Notice } from "@/components/ui/Form";
@@ -100,15 +100,16 @@ export function RegisterForm({ next, prefill }: { next: string; prefill?: { name
   );
 }
 
-export function ForgotForm({ email }: { email?: string }) {
+/** `delivers` is false while the shop cannot send email: the form then says so instead of telling the shopper to check an inbox. */
+export function ForgotForm({ email, delivers = true }: { email?: string; delivers?: boolean }) {
   const [state, action, pending] = useActionState(forgotPasswordAction, {} as FormState);
   if (state.ok) {
     return (
       <div>
-        <span className="grid h-14 w-14 place-items-center rounded-full bg-ok/15 text-ok">
-          <MailCheck className="h-7 w-7" aria-hidden="true" />
+        <span className={delivers ? "grid h-14 w-14 place-items-center rounded-full bg-ok/15 text-ok" : "grid h-14 w-14 place-items-center rounded-full bg-fg/[0.08] text-muted"}>
+          {delivers ? <MailCheck className="h-7 w-7" aria-hidden="true" /> : <MailWarning className="h-7 w-7" aria-hidden="true" />}
         </span>
-        <AuthHeading title={<>Check your <em>inbox</em></>} text={state.message} />
+        <AuthHeading title={delivers ? <>Check your <em>inbox</em></> : <>We cannot email you <em>yet</em></>} text={state.message} />
         <TLink href="/login" className="btn btn-solid btn-lg">
           Back to log in
         </TLink>
@@ -117,7 +118,7 @@ export function ForgotForm({ email }: { email?: string }) {
   }
   return (
     <div>
-      <AuthHeading title={<>Reset your <em>password</em></>} text="Enter the email on your account and we will send you a link to choose a new password." />
+      <AuthHeading title={<>Reset your <em>password</em></>} text={delivers ? "Enter the email on your account and we will send you a link to choose a new password." : "Enter the email on your account. Email sending is not set up on this shop yet, so we will tell you what to do next."} />
       <ShopFormView state={state} action={action} pending={pending}>
         <TextField label="Email" name="email" type="email" inputMode="email" autoCapitalize="none" autoComplete="email" spellCheck={false} defaultValue={email ?? ""} required />
         <SubmitBar className="w-full">Send me the link</SubmitBar>

@@ -16,6 +16,7 @@ export default async function AccountRoute({ searchParams }: { searchParams: Sea
     <AccountPage
       tab={tab}
       orders={orders}
+      emailsDelivered={ctx.mailer.delivers}
       customer={{ name: customer.name, email: customer.email, phone: customer.phone, newsletter: customer.newsletter, emailVerified: customer.emailVerified, addresses: customer.addresses, createdAt: customer.createdAt }}
     />
   );

@@ -91,6 +91,9 @@ with sync_playwright() as p:
     ok("confirmation greets by name", page.get_by_text("Ayesha").count() > 0)
     ok("order number shown", page.get_by_text(order_no).count() > 0)
     ok("cash on delivery shows no bank details", page.get_by_text("Account number").count() == 0)
+    # with the outbox driver nothing is delivered, so the page must not say that an email was sent
+    ok("the confirmation does not claim an email was sent while no mail service is connected", page.get_by_text("emailed the details").count() == 0)
+    ok("it still tells the shopper to keep the order number", page.get_by_text("Keep this order number").count() > 0)
     confirm_url = page.url
     mail = outbox.latest("order-confirmation", EMAIL)
     ok("confirmation email was queued", bool(mail) and order_no in mail["text"])
@@ -130,6 +133,8 @@ with sync_playwright() as p:
     page.wait_for_timeout(1800)
     ok("register lands in the account", "/account" in page.url, page.url)
     ok("unverified banner is shown", page.get_by_text(re.compile(r"verify your email|confirm your email", re.I)).count() > 0)
+    ok("the banner does not claim a link was emailed while no mail service is connected", page.get_by_text(re.compile(r"We sent a link to", re.I)).count() == 0)
+    ok("the banner says email sending is not set up and offers no resend", page.get_by_text(re.compile(r"Email sending is not set up", re.I)).count() > 0 and page.get_by_role("button", name="Send it again").count() == 0)
     ok("guest order stays hidden until the email is verified", page.get_by_text(order_no).count() == 0)
 
     vmail = outbox.latest("email-verify", EMAIL)
@@ -239,6 +244,8 @@ with sync_playwright() as p:
     page.get_by_label("Email", exact=True).fill(EMAIL)
     page.get_by_role("button", name="Send me the link").click()
     page.wait_for_timeout(1800)
+    ok("the reset screen does not say to check an inbox while no mail service is connected", page.get_by_text(re.compile(r"check your inbox", re.I)).count() == 0)
+    ok("it says email sending is not set up", page.get_by_text(re.compile(r"Email sending is not set up", re.I)).count() > 0)
     rmail = outbox.latest("customer-password-reset", EMAIL)
     ok("reset email was queued", bool(rmail))
     rlink = link_in(rmail["text"]) if rmail else None

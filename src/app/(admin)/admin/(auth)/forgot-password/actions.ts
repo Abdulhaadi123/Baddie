@@ -14,5 +14,6 @@ export async function forgotPasswordAction(_previous: FormState, formData: FormD
   const [ctx, info] = await Promise.all([getContext(), clientInfo()]);
   await requestStaffPasswordReset(ctx, { email, ip: info.ip });
   // the same answer whether or not an account exists, so this form cannot be used to find out who works here
+  if (!ctx.mailer.delivers) return done("Email sending is not connected, so no link was delivered. An owner can open the reset link from Team or Email outbox in the admin panel.");
   return done("If that email belongs to an account, a reset link is on its way. It works once and expires in an hour.");
 }

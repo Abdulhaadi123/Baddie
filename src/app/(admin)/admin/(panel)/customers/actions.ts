@@ -28,12 +28,12 @@ export const customerResetLinkAction = adminAction("customers:manage", async (ca
   const p = parse(z.object({ id }), readForm(formData));
   if (!p.ok) return p.state;
   const result = await sendCustomerResetLink(call.ctx, call.actor, p.data.id);
-  return result.ok ? done("Reset email sent.") : fail(result.error);
+  return result.ok ? done(call.ctx.mailer.delivers ? "Reset email sent." : "Reset email saved in the Email outbox. Email sending is not connected, so it was not delivered: copy the link from there.") : fail(result.error);
 });
 
 export const customerVerifyLinkAction = adminAction("customers:manage", async (call, formData) => {
   const p = parse(z.object({ id }), readForm(formData));
   if (!p.ok) return p.state;
   const result = await sendCustomerVerification(call.ctx, call.actor, p.data.id);
-  return result.ok ? done("Verification email sent.") : fail(result.error);
+  return result.ok ? done(call.ctx.mailer.delivers ? "Verification email sent." : "Verification email saved in the Email outbox. Email sending is not connected, so it was not delivered: copy the link from there.") : fail(result.error);
 });

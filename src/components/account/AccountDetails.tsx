@@ -19,24 +19,27 @@ interface Customer {
   emailVerified: boolean;
 }
 
-/** Shown on every tab until the emailed link has been used: unconfirmed addresses do not unlock guest orders. */
-export function VerifyBanner({ email }: { email: string }) {
+/** Shown on every tab until the emailed link has been used: unconfirmed addresses do not unlock guest orders. While the shop cannot send email it says so and offers no resend. */
+export function VerifyBanner({ email, delivers = true }: { email: string; delivers?: boolean }) {
   const [state, action, pending] = useActionState(resendVerificationAction, {} as FormState);
   return (
     <Notice tone="warning" className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <span className="flex items-start gap-3">
         <MailWarning className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <span>
-          <strong className="font-semibold">Confirm your email.</strong> We sent a link to {email}. Until you use it, orders you placed as a guest are not shown here.
+          <strong className="font-semibold">Confirm your email.</strong>{" "}
+          {delivers ? `We sent a link to ${email}. Until you use it, orders you placed as a guest are not shown here.` : `Email sending is not set up on this shop yet, so we could not send a link to ${email}. Until it is confirmed, orders you placed as a guest are not shown here. Send us a message from the Contact page and we will help.`}
           {state.ok && state.message && <span className="mt-1 block text-ok">{state.message}</span>}
           {state.error && <span className="mt-1 block text-accent-text">{state.error}</span>}
         </span>
       </span>
-      <form action={action}>
-        <button type="submit" disabled={pending} className="btn btn-ghost btn-sm">
-          Send it again
-        </button>
-      </form>
+      {delivers && (
+        <form action={action}>
+          <button type="submit" disabled={pending} className="btn btn-ghost btn-sm">
+            Send it again
+          </button>
+        </form>
+      )}
     </Notice>
   );
 }

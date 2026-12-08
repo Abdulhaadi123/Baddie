@@ -166,7 +166,7 @@ function WishlistTab() {
 }
 
 /** The signed-in area: a sidebar of sections on wide screens, a row of pills on phones, and one section at a time. The server has already checked the session and loaded the orders. */
-export function AccountPage({ customer, orders, tab }: { customer: AccountCustomer; orders: Order[]; tab: TabId }) {
+export function AccountPage({ customer, orders, tab, emailsDelivered = true }: { customer: AccountCustomer; orders: Order[]; tab: TabId; emailsDelivered?: boolean }) {
   const first = customer.name.trim().split(/\s+/)[0];
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
 
@@ -227,7 +227,7 @@ export function AccountPage({ customer, orders, tab }: { customer: AccountCustom
 
         <div className="min-w-0" id="account-panel">
           <h2 className="sr-only">{current.label}</h2>
-          {!customer.emailVerified && <VerifyBanner email={customer.email} />}
+          {!customer.emailVerified && <VerifyBanner email={customer.email} delivers={emailsDelivered} />}
           {tab === "overview" && <Overview customer={customer} orders={orders} />}
           {tab === "orders" && <OrdersTab orders={orders} />}
           {tab === "addresses" && <AddressesTab customer={customer} addresses={customer.addresses} />}

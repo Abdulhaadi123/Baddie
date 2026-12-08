@@ -20,6 +20,11 @@ export interface Mail {
 
 export interface Mailer {
   readonly driver: string;
+  /**
+   * True only when `send` really delivers the message to the recipient. The outbox and memory drivers only keep it, so the
+   * shop must not tell anyone "we emailed you" while this is false: it says what is true instead.
+   */
+  readonly delivers: boolean;
   send(mail: Mail): Promise<void>;
 }
 
@@ -27,6 +32,7 @@ const OUTBOX_LIMIT = 300;
 
 export class OutboxMailer implements Mailer {
   readonly driver = "outbox";
+  readonly delivers = false;
   constructor(
     private readonly db: Database,
     private readonly now: () => Date = () => new Date()
@@ -46,6 +52,7 @@ export class OutboxMailer implements Mailer {
 /** Collects messages in memory. Used by the tests. */
 export class MemoryMailer implements Mailer {
   readonly driver = "memory";
+  readonly delivers = false;
   readonly sent: Mail[] = [];
   async send(mail: Mail) {
     this.sent.push(mail);

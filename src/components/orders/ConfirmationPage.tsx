@@ -53,7 +53,7 @@ function NextSteps({ order }: { order: Order }) {
  * The page shown right after checkout. The server has already checked that this browser holds the signed link for the
  * order (or is signed in as its owner).
  */
-export function ConfirmationPage({ order: initial, token, mine, registerHref }: { order: Order; token: string | null; mine: boolean; registerHref: string }) {
+export function ConfirmationPage({ order: initial, token, mine, registerHref, emailed }: { order: Order; token: string | null; mine: boolean; registerHref: string; emailed: boolean }) {
   const [updated, setUpdated] = useState<Order | null>(null);
   const order = updated ?? initial;
   const first = order.customer.name.trim().split(/\s+/)[0] || "there";
@@ -73,7 +73,9 @@ export function ConfirmationPage({ order: initial, token, mine, registerHref }: 
         intro={
           order.status === "cancelled"
             ? `Order ${order.number} was cancelled. Nothing is on its way.`
-            : `Order ${order.number} is placed. We have emailed the details to ${order.customer.email}, and you can follow it any time with your order number.`
+            : emailed
+              ? `Order ${order.number} is placed. We have emailed the details to ${order.customer.email}, and you can follow it any time with your order number.`
+              : `Order ${order.number} is placed. Keep this order number: you can follow your order with it any time.`
         }
         aside={
           <div className="flex items-center gap-4 rounded-full bg-surface py-2.5 pl-2.5 pr-6 shadow-paper ring-1 ring-fg/5">

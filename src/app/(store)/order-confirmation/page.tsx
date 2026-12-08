@@ -22,6 +22,8 @@ export default async function OrderConfirmationRoute({ searchParams }: { searchP
   const number = first(params.order);
   const token = first(params.t);
   const [session, ctx] = [await getCustomerSession(), await getContext()];
+  // the page may only say "we emailed you" when a real mail service delivers it; the outbox driver only stores the message
+  const emailsDelivered = ctx.mailer.delivers;
 
   // the signed link from checkout (also emailed), or being signed in as the owner of the order
   let record: OrderRecord | null = null;
@@ -33,7 +35,7 @@ export default async function OrderConfirmationRoute({ searchParams }: { searchP
       <>
         <PageIntro compact crumbs={[{ label: "Home", href: "/" }, { label: "Order confirmation" }]} eyebrow="Order" title={<>We could not find <em>that order</em></>} />
         <div className="page-container py-12 sm:py-16">
-          <EmptyState icon={<PackageSearch strokeWidth={1.4} />} title="This link does not match an order" text="Open the link from your confirmation email, or track the order with its number and the email or phone you used at checkout.">
+          <EmptyState icon={<PackageSearch strokeWidth={1.4} />} title="This link does not match an order" text={emailsDelivered ? "Open the link from your confirmation email, or track the order with its number and the email or phone you used at checkout." : "Open the link you were given at checkout, or track the order with its number and the email or phone you used at checkout."}>
             <TLink href="/track-order" className="btn btn-solid btn-lg">
               Track an order
             </TLink>
@@ -49,5 +51,5 @@ export default async function OrderConfirmationRoute({ searchParams }: { searchP
   const order = toPublicOrder(record);
   const mine = !!session && record.customerId === session.customer.id;
   const registerHref = `/register?order=${encodeURIComponent(order.number)}${token ? `&t=${encodeURIComponent(token)}` : ""}&next=${encodeURIComponent("/account")}`;
-  return <ConfirmationPage order={order} token={token || null} mine={mine} registerHref={registerHref} />;
+  return <ConfirmationPage order={order} token={token || null} mine={mine} registerHref={registerHref} emailed={emailsDelivered} />;
 }

@@ -40,7 +40,8 @@ export function InviteLink({ url, note }: { url: string; note?: string }) {
 /** Reads the form's last answer, so the link appears right under the button that created it. */
 function InviteResult() {
   const { state } = useFormResult();
-  return state.ok && state.data?.inviteUrl ? <InviteLink url={state.data.inviteUrl} /> : null;
+  if (!state.ok || !state.data?.inviteUrl) return null;
+  return <InviteLink url={state.data.inviteUrl} note={state.data.emailed === "no" ? "Email sending is not connected, so send them this link yourself." : undefined} />;
 }
 
 export function InviteForm() {
@@ -87,7 +88,7 @@ export function ResetAccess({ id }: { id: string }) {
         )}
       </form>
       {state.error && <p role="alert" className="adm-error">{state.error}</p>}
-      {state.ok && state.data?.inviteUrl && <InviteLink url={state.data.inviteUrl} note="A fresh link was emailed to them." />}
+      {state.ok && state.data?.inviteUrl && <InviteLink url={state.data.inviteUrl} note={state.data.emailed === "yes" ? "A fresh link was emailed to them." : "Email sending is not connected, so send them this link yourself."} />}
     </div>
   );
 }

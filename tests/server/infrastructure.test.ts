@@ -27,6 +27,13 @@ describe("the outbox mailer", () => {
     expect(mailer.driver).toBe("outbox");
   });
 
+  it("says it does not deliver, so the shop never tells anyone an email was sent", () => {
+    expect(new OutboxMailer(new MemoryDatabase()).delivers).toBe(false);
+    expect(new MemoryMailer().delivers).toBe(false);
+    expect(createMailer("outbox", new MemoryDatabase()).delivers).toBe(false);
+    expect(createMailer("memory", new MemoryDatabase()).delivers).toBe(false);
+  });
+
   it("uses the real clock when it is not given one", async () => {
     const db = new MemoryDatabase();
     const before = Date.now();
