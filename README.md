@@ -146,6 +146,7 @@ npm run db:check                           # your DATABASE_URL, end to end, in a
 npm run storage:check                      # your Cloudinary (or local) picture storage, end to end
 npm run build && npm start                 # or leave `npm run dev` running
 python3 scripts/e2e-flow.py     http://localhost:3000    # a shopper's whole journey
+python3 scripts/e2e-account.py  http://localhost:3000    # the bag, checkout field checks, every account setting
 python3 scripts/e2e-admin.py    http://localhost:3000    # every admin screen and workflow
 python3 scripts/e2e-security.py http://localhost:3000    # access control, forged requests, lockouts
 python3 scripts/e2e-search.py   http://localhost:3000    # the search box and the newsletter form

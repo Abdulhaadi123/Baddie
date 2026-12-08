@@ -147,6 +147,7 @@ npx next start -p 3100 &
 
 export E2E_DATA_DIR=/tmp/baddie-e2e
 python3 scripts/e2e-flow.py     http://localhost:3100    # a shopper's whole journey
+python3 scripts/e2e-account.py  http://localhost:3100    # the bag, checkout field checks, every account setting
 python3 scripts/e2e-admin.py    http://localhost:3100    # every admin screen and workflow
 python3 scripts/e2e-security.py http://localhost:3100    # access control, forged requests, lockouts
 python3 scripts/e2e-search.py   http://localhost:3100    # the search box and the newsletter form
