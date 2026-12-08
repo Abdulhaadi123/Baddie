@@ -107,59 +107,36 @@ export interface ProductDetail extends ProductSummary {
   care: string;
 }
 
-/** The compact authoring format in products.ts. */
-export interface ProductDef {
+/** A curated group of products as the storefront sees it (active products only). */
+export interface Collection {
   id: string;
   name: string;
-  tag: string;
-  gender: Gender;
-  line: LineId;
-  /** finish of the cap and collars on the bottle */
-  trim?: "chrome" | "gold" | "black" | "rose";
-  /** trending right now (sample flag) */
-  trending?: boolean;
-  families: FamilyId[];
-  moods: MoodId[];
-  conc?: Concentration;
-  intensity: 1 | 2 | 3 | 4 | 5;
-  longevity: string;
-  sillage: string;
-  notes: NotePyramid;
-  price: number;
-  sale?: number;
-  stock?: number;
-  pop?: number;
-  /** days since it went on sale */
-  days?: number;
-  limited?: boolean;
-  liquid: string;
-  accent: string;
-  nameColor?: string;
-  desc: string;
-  story: string;
-  wear: string[];
-  /** real photographs of this product, if any */
-  photos?: ProductImage[];
+  blurb: string;
+  /** a longer line for the collection page and menus */
+  tagline: string;
+  productIds: string[];
+  /** the product shown on the collection's tile (its studio render) */
+  cover: string;
+  /** background glow of the tile */
+  tint: string;
+  /** pale version of the tint, for tile backgrounds */
+  wash: string;
 }
 
-/** A gift set or discovery set: a bundle of fragrances sold as one product. */
-export interface SetDef {
+/**
+ * Shop categories: the tiles on the home page, the menu overlay and the mega menu. Each one is a plain link into the
+ * shop (a filter) or into a collection, with a cover fragrance whose picture is shown on the tile.
+ */
+export interface Category {
   id: string;
   name: string;
-  tag: string;
-  kind: "gift-set" | "discovery-set";
-  gender: Gender;
-  contains: SetItem[];
-  /** PKR for the whole set */
-  price: number;
-  sale?: number;
-  stock?: number;
-  pop?: number;
-  days?: number;
-  trending?: boolean;
-  limited?: boolean;
-  accent: string;
-  desc: string;
-  story: string;
-  wear: string[];
+  blurb: string;
+  href: string;
+  /** product id whose picture sits on the tile */
+  cover: string;
+  tint: string;
+  /** pale version of the tint, for tile backgrounds */
+  wash: string;
+  /** how many products it holds right now */
+  count: number;
 }

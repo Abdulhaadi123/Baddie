@@ -1,25 +1,14 @@
-import { wash } from "@/lib/color";
-import { PRODUCTS } from "./build";
-import { COLLECTIONS } from "./collections";
-import type { ProductSummary } from "./types";
-
-/**
- * Shop categories: the tiles on the home page, the menu overlay and the mega menu. Each one is a plain link into the
- * shop (a filter) or into a collection, with a cover fragrance whose studio render is shown on the tile.
- */
-export interface Category {
+/** Seed tiles for the home page, menu overlay and mega menu. Each is a link into a shop filter or a collection. */
+export interface CategoryDef {
   id: string;
   name: string;
   blurb: string;
   href: string;
-  /** product id whose render sits on the tile */
   cover: string;
   tint: string;
-  /** pale version of the tint, for tile backgrounds */
-  wash: string;
 }
 
-const CATEGORY_DEFS: Omit<Category, "wash">[] = [
+export const CATEGORY_DEFS: CategoryDef[] = [
   { id: "women", name: "Women’s Perfumes", blurb: "Bold florals, warm amber, glossy gourmands.", href: "/shop?gender=women", cover: "velvet-riot", tint: "#e58aa0" },
   { id: "men", name: "Men’s Perfumes", blurb: "Smoke, leather, cedar and cold water.", href: "/shop?gender=men", cover: "noir-intent", tint: "#8a7458" },
   { id: "unisex", name: "Unisex Fragrances", blurb: "No rules about who wears what.", href: "/shop?gender=unisex", cover: "gilded-rebel", tint: "#c98a2b" },
@@ -35,25 +24,3 @@ const CATEGORY_DEFS: Omit<Category, "wash">[] = [
   { id: "new", name: "New Arrivals", blurb: "Fresh warnings, just in.", href: "/shop?list=new", cover: "citrus-riot", tint: "#f2d45a" },
   { id: "trending", name: "Trending Fragrances", blurb: "The ones everyone is asking about.", href: "/shop?list=trending", cover: "red-flag", tint: "#e0242c" },
 ];
-
-export const CATEGORIES: Category[] = CATEGORY_DEFS.map((c) => ({ ...c, wash: wash(c.tint, 0.78) }));
-
-const counters: Record<string, (p: ProductSummary) => boolean> = {
-  women: (p) => p.kind === "fragrance" && p.gender === "women",
-  men: (p) => p.kind === "fragrance" && p.gender === "men",
-  unisex: (p) => p.kind === "fragrance" && p.gender === "unisex",
-  edp: (p) => p.concentration === "Eau de Parfum" && p.kind === "fragrance",
-  edt: (p) => p.concentration === "Eau de Toilette" && p.kind === "fragrance",
-  extrait: (p) => p.concentration === "Extrait de Parfum" && p.kind === "fragrance",
-  best: (p) => p.isBestseller,
-  new: (p) => p.isNew,
-  trending: (p) => p.isTrending,
-};
-
-/** How many products a category holds. */
-export function categoryCount(c: Category): number {
-  const fn = counters[c.id];
-  if (fn) return PRODUCTS.filter(fn).length;
-  const col = COLLECTIONS.find((x) => x.id === c.href.split("/").pop());
-  return col ? col.productIds.length : 0;
-}

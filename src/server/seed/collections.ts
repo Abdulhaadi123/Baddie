@@ -1,5 +1,4 @@
-import { wash } from "@/lib/color";
-export interface Collection {
+export interface CollectionDef {
   id: string;
   name: string;
   blurb: string;
@@ -10,12 +9,10 @@ export interface Collection {
   cover: string;
   /** background glow of the tile */
   tint: string;
-  /** pale version of the tint, for tile backgrounds */
-  wash: string;
 }
 
 /** Curated groupings (sample). Product ids refer to products.ts, products-more.ts and sets.ts. */
-const COLLECTION_DEFS: Omit<Collection, "wash">[] = [
+export const COLLECTION_DEFS: CollectionDef[] = [
   {
     id: "signature",
     name: "Signature Collection",
@@ -90,4 +87,3 @@ const COLLECTION_DEFS: Omit<Collection, "wash">[] = [
   },
 ];
 
-export const COLLECTIONS: Collection[] = COLLECTION_DEFS.map((c) => ({ ...c, wash: wash(c.tint, 0.78) }));

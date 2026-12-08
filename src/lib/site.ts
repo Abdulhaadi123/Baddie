@@ -14,6 +14,11 @@ function withProtocol(value: string): string {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
+/** `/media/x.jpg` becomes `https://site/media/x.jpg`; a full URL (a CDN) is left alone. */
+export function absoluteUrl(base: string, src: string): string {
+  return /^https?:\/\//i.test(src) ? src : `${base}${src.startsWith("/") ? "" : "/"}${src}`;
+}
+
 export function getSiteUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL;
   if (explicit && explicit.trim()) return withProtocol(explicit);
