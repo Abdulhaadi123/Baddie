@@ -1,9 +1,9 @@
-import { PRODUCTS, type ProductSummary } from "@/data/catalog";
+import type { ProductSummary } from "@/data/catalog";
 
 const allNotes = (p: ProductSummary) => new Set([...p.notes.top, ...p.notes.heart, ...p.notes.base]);
 
 /** Fragrances that go with this one: shared family first, then mood, then shared notes; best loved first. */
-export function relatedProducts(product: ProductSummary, limit = 4, pool: ProductSummary[] = PRODUCTS): ProductSummary[] {
+export function relatedProducts(product: ProductSummary, pool: ProductSummary[], limit = 4): ProductSummary[] {
   const mine = allNotes(product);
   const score = (p: ProductSummary) => {
     if (p.id === product.id) return -1;

@@ -1,39 +1,57 @@
-import { FAMILIES, MOODS, type ProductSummary } from "@/data/catalog";
+import { FAMILIES, KINDS, MOODS, type ProductSummary } from "@/data/catalog";
 
-const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+// accents are dropped rather than turned into a break, so "creme" finds "Crème Brûlée"
+const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+const wordsOf = (s: string) => norm(s).split(" ").filter(Boolean);
 
 interface Indexed {
-  p: ProductSummary;
+  /** the whole name, normalised, for "starts with what was typed" */
   name: string;
-  notes: string;
-  haystack: string;
+  nameWords: string[];
+  noteWords: string[];
+  /** every word a shopper might type to find the product: name, scent notes, families, moods, gender, format, tagline... */
+  words: string[];
 }
 
-let cache: { key: ProductSummary[]; index: Indexed[] } | null = null;
+const index = new WeakMap<ProductSummary, Indexed>();
 
-function indexFor(products: ProductSummary[]): Indexed[] {
-  if (cache && cache.key === products) return cache.index;
-  const index = products.map((p) => {
-    const notes = norm([...p.notes.top, ...p.notes.heart, ...p.notes.base].join(" "));
-    return {
-      p,
-      name: norm(p.name),
-      notes,
-      haystack: norm(
-        [
-          p.name,
-          p.tagline,
-          p.concentration,
-          ...p.families.map((f) => FAMILIES.find((x) => x.id === f)?.name ?? ""),
-          ...p.moods.map((m) => MOODS.find((x) => x.id === m)?.label ?? ""),
-          p.isLimited ? "limited edition" : "",
-          p.salePrice ? "sale offer" : "",
-        ].join(" ")
-      ),
-    };
-  });
-  cache = { key: products, index };
-  return index;
+function indexOf(p: ProductSummary): Indexed {
+  let found = index.get(p);
+  if (!found) {
+    const nameWords = wordsOf(p.name);
+    const noteWords = wordsOf([...p.notes.top, ...p.notes.heart, ...p.notes.base].join(" "));
+    const rest = wordsOf(
+      [
+        p.tagline,
+        p.concentration,
+        p.gender,
+        p.format,
+        KINDS.find((k) => k.id === p.kind)?.label ?? "",
+        ...p.families.map((f) => FAMILIES.find((x) => x.id === f)?.name ?? ""),
+        ...p.moods.map((m) => MOODS.find((x) => x.id === m)?.label ?? ""),
+        p.isLimited ? "limited edition" : "",
+        p.salePrice ? "sale offer" : "",
+      ].join(" ")
+    );
+    found = { name: norm(p.name), nameWords, noteWords, words: [...nameWords, ...noteWords, ...rest] };
+    index.set(p, found);
+  }
+  return found;
+}
+
+const startsAWord = (words: string[], token: string) => words.some((w) => w.startsWith(token));
+
+/**
+ * Does every word typed match the start of a word of the product (its name, scent notes, families, moods, gender,
+ * format, concentration or tagline)? The search overlay and the shop page's search both use this, so "See all
+ * results", a popular search and a "Notes of saffron" link always land on the fragrances they promised. Matching the
+ * start of a word keeps "men" from finding "women".
+ */
+export function matchesQuery(p: ProductSummary, query: string): boolean {
+  const q = norm(query);
+  if (!q) return true;
+  const { words } = indexOf(p);
+  return q.split(" ").every((t) => startsAWord(words, t));
 }
 
 /** Ranked product search: name beats scent notes, which beat families, moods and taglines. */
@@ -42,16 +60,20 @@ export function searchProducts(products: ProductSummary[], query: string, limit 
   if (!q) return [];
   const tokens = q.split(" ");
   const scored: { p: ProductSummary; s: number }[] = [];
-  for (const { p, name, notes, haystack } of indexFor(products)) {
+  for (const p of products) {
+    const { name, nameWords, noteWords, words } = indexOf(p);
     let s = 0;
     if (name.startsWith(q)) s += 12;
     else if (name.includes(q)) s += 8;
     let all = true;
     for (const t of tokens) {
-      if (name.split(" ").some((w) => w.startsWith(t))) s += 3;
-      else if (notes.split(" ").some((w) => w.startsWith(t))) s += 2.5;
-      else if (haystack.includes(t)) s += 1;
-      else all = false;
+      if (startsAWord(nameWords, t)) s += 3;
+      else if (startsAWord(noteWords, t)) s += 2.5;
+      else if (startsAWord(words, t)) s += 1;
+      else {
+        all = false;
+        break;
+      }
     }
     if (!all) continue;
     s += p.popularity / 100;

@@ -1,5 +1,4 @@
 import {
-  COLLECTIONS,
   CONCENTRATION_INFO,
   FAMILIES,
   GENDERS,
@@ -16,6 +15,7 @@ import {
   type ProductKind,
   type ProductSummary,
 } from "@/data/catalog";
+import { matchesQuery } from "./search";
 
 export const SORTS = [
   { id: "featured", label: "Featured" },
@@ -58,7 +58,7 @@ const num = (v: string | null) => {
 const valid = <T extends string>(values: string[], allowed: readonly T[]): T[] =>
   values.filter((v): v is T => (allowed as readonly string[]).includes(v));
 
-export function parseFilters(sp: { get(name: string): string | null }): ShopFilters {
+export function parseFilters(sp: { get(name: string): string | null }, collections: readonly { id: string }[]): ShopFilters {
   const sort = sp.get("sort") as SortId | null;
   const collection = sp.get("collection");
   const list = sp.get("list");
@@ -70,7 +70,7 @@ export function parseFilters(sp: { get(name: string): string | null }): ShopFilt
     list: LISTS.some((l) => l.id === list) ? (list as ListId) : undefined,
     families: valid(list_(sp.get("family")), FAMILIES.map((f) => f.id)),
     moods: valid(list_(sp.get("mood")), MOODS.map((m) => m.id)),
-    collection: collection && COLLECTIONS.some((c) => c.id === collection) ? collection : undefined,
+    collection: collection && collections.some((c) => c.id === collection) ? collection : undefined,
     priceMin: num(sp.get("min")),
     priceMax: num(sp.get("max")),
     inStock: sp.get("stock") === "1",
@@ -106,10 +106,7 @@ type FacetKey = "genders" | "concs" | "kinds" | "list" | "families" | "moods" | 
 const inList = (p: ProductSummary, l: ListId) => (l === "best" ? p.isBestseller : l === "new" ? p.isNew : p.isTrending);
 
 function matches(p: ProductSummary, f: ShopFilters, skip?: FacetKey): boolean {
-  if (f.q) {
-    const hay = `${p.name} ${p.tagline} ${p.gender} ${p.concentration} ${p.format}`.toLowerCase();
-    if (!f.q.toLowerCase().split(/\s+/).every((t) => hay.includes(t))) return false;
-  }
+  if (f.q && !matchesQuery(p, f.q)) return false;
   if (skip !== "genders" && f.genders.length && !f.genders.includes(p.gender)) return false;
   if (skip !== "concs" && f.concs.length && !f.concs.includes(concentrationId(p.concentration))) return false;
   if (skip !== "kinds" && f.kinds.length && !f.kinds.includes(p.kind)) return false;
@@ -163,7 +160,7 @@ export function applyFilters(products: ProductSummary[], f: ShopFilters): Produc
 }
 
 /** Counts for each filter option, ignoring that facet's own selection so options stay clickable. */
-export function facetCounts(products: ProductSummary[], f: ShopFilters) {
+export function facetCounts(products: ProductSummary[], f: ShopFilters, collections: readonly { id: string }[]) {
   const count = (skip: FacetKey, test: (p: ProductSummary) => boolean) => products.filter((p) => matches(p, f, skip) && test(p)).length;
   return {
     genders: Object.fromEntries(GENDERS.map((x) => [x.id, count("genders", (p) => p.gender === x.id)])) as Record<Gender, number>,
@@ -172,7 +169,7 @@ export function facetCounts(products: ProductSummary[], f: ShopFilters) {
     lists: Object.fromEntries(LISTS.map((x) => [x.id, count("list", (p) => inList(p, x.id))])) as Record<ListId, number>,
     families: Object.fromEntries(FAMILIES.map((x) => [x.id, count("families", (p) => p.families.includes(x.id))])) as Record<FamilyId, number>,
     moods: Object.fromEntries(MOODS.map((x) => [x.id, count("moods", (p) => p.moods.includes(x.id))])) as Record<MoodId, number>,
-    collections: Object.fromEntries(COLLECTIONS.map((c) => [c.id, count("collection", (p) => p.collections.includes(c.id))])) as Record<string, number>,
+    collections: Object.fromEntries(collections.map((c) => [c.id, count("collection", (p) => p.collections.includes(c.id))])) as Record<string, number>,
     price: Object.fromEntries(PRICE_BUCKETS.map((b) => [b.id, count("price", (p) => effectivePrice(p) >= b.min && effectivePrice(p) <= b.max)])) as Record<string, number>,
     inStock: count("inStock", (p) => p.stock > 0),
     onSale: count("onSale", (p) => !!p.salePrice),

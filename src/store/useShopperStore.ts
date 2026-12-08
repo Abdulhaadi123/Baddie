@@ -11,6 +11,8 @@ interface WishlistState {
   toggle: (id: string) => boolean;
   remove: (id: string) => void;
   clear: () => void;
+  /** replaces the list with what the server holds for a signed-in shopper */
+  replace: (ids: string[]) => void;
 }
 
 export const useWishlistStore = create<WishlistState>()(
@@ -24,6 +26,7 @@ export const useWishlistStore = create<WishlistState>()(
       },
       remove: (id) => set((s) => ({ ids: s.ids.filter((x) => x !== id) })),
       clear: () => set({ ids: [] }),
+      replace: (ids) => set({ ids: [...new Set(ids)] }),
     }),
     { name: "baddie-wishlist-v1", version: 1 }
   )
@@ -43,22 +46,6 @@ export const useRecentStore = create<RecentState>()(
       clear: () => set({ ids: [] }),
     }),
     { name: "baddie-recent-v1", version: 1 }
-  )
-);
-
-interface NewsletterState {
-  emails: string[];
-  subscribe: (email: string) => void;
-}
-
-/** Newsletter sign-ups are only remembered in this browser. There is no mailing list behind it yet. */
-export const useNewsletterStore = create<NewsletterState>()(
-  persist(
-    (set) => ({
-      emails: [],
-      subscribe: (email) => set((s) => (s.emails.includes(email) ? s : { emails: [...s.emails, email] })),
-    }),
-    { name: "baddie-newsletter-v1", version: 1 }
   )
 );
 

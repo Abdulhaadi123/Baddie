@@ -1,6 +1,11 @@
-import type { DeliveryId, PaymentMethodId } from "@/data/store";
-import { STORE } from "@/data/store";
+import type { DeliveryId, PaymentMethodId } from "@/lib/store-settings";
 import { normalizePhone } from "@/lib/validation";
+
+/**
+ * Order types and the rules that do not need a database (the status journey, number formats, who may view an order).
+ * Orders themselves are created, priced and stored by the server (see server/services/orders.ts); the browser only ever
+ * receives the public `Order` shape below.
+ */
 
 export const ORDER_STATUSES = [
   { id: "pending", label: "Order placed", description: "We have your order and will confirm it shortly." },
@@ -12,6 +17,7 @@ export const ORDER_STATUSES = [
 ] as const;
 export type FlowStatus = (typeof ORDER_STATUSES)[number]["id"];
 export type OrderStatus = FlowStatus | "cancelled";
+export const ALL_STATUSES: OrderStatus[] = [...ORDER_STATUSES.map((s) => s.id), "cancelled"];
 
 export const PAYMENT_STATUSES = [
   { id: "unpaid", label: "Pay on delivery" },
@@ -23,7 +29,6 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number]["id"];
 
 export const statusLabel = (s: OrderStatus) => (s === "cancelled" ? "Cancelled" : ORDER_STATUSES.find((x) => x.id === s)?.label ?? s);
 export const paymentLabel = (s: PaymentStatus) => PAYMENT_STATUSES.find((x) => x.id === s)?.label ?? s;
-export const paymentMethodLabel = (m: PaymentMethodId) => (m === "cod" ? "Cash on delivery" : "Bank transfer");
 
 export interface Address {
   fullName: string;
@@ -35,8 +40,16 @@ export interface Address {
   postalCode?: string;
 }
 
+export interface SavedAddress extends Address {
+  id: string;
+  label: string;
+  isDefault: boolean;
+}
+
 export interface OrderItem {
   productId: string;
+  /** the size chosen, so a cancelled order puts the right units back */
+  variantId?: string;
   name: string;
   variantLabel?: string;
   unitPrice: number;
@@ -47,18 +60,25 @@ export interface OrderEvent {
   status: OrderStatus;
   at: string;
   note?: string;
+  /** the staff member who made the change (the public order never carries this) */
+  by?: string;
+}
+
+export interface OrderTracking {
+  courier: string;
+  number: string;
+  url: string;
 }
 
 export interface Order {
   id: string;
   number: string;
   createdAt: string;
+  updatedAt: string;
   status: OrderStatus;
   paymentMethod: PaymentMethodId;
   paymentStatus: PaymentStatus;
   customer: { name: string; email: string; phone: string };
-  /** lower-case email of the signed-in account that placed it, if any */
-  accountKey?: string;
   shipping: Address;
   billing: Address;
   billingSameAsShipping: boolean;
@@ -72,14 +92,14 @@ export interface Order {
   giftNote?: string;
   giftWrap?: boolean;
   notes?: string;
+  tracking?: OrderTracking;
   timeline: OrderEvent[];
 }
-
-export type OrderDraft = Omit<Order, "id" | "number" | "createdAt" | "status" | "paymentStatus" | "timeline">;
 
 /** Customers can cancel until the order is boxed. */
 export const isCancellable = (o: Pick<Order, "status">) => o.status === "pending" || o.status === "confirmed";
 
+export const FIRST_ORDER_NUMBER = 10240;
 export const formatOrderNumber = (n: number) => `BD-${n}`;
 
 export function initialPaymentStatus(method: PaymentMethodId): PaymentStatus {
@@ -100,19 +120,10 @@ export function normalizeOrderNumber(input: string): string | null {
 }
 
 /** A guest sees an order only when the email or the phone number they type is the one on it. */
-export function orderMatchesContact(o: Order, contact: string): boolean {
+export function orderMatchesContact(o: Pick<Order, "customer" | "shipping">, contact: string): boolean {
   const c = contact.trim().toLowerCase();
   if (!c) return false;
   if (c.includes("@")) return o.customer.email.trim().toLowerCase() === c;
   const phone = normalizePhone(c);
   return phone.length >= 10 && (normalizePhone(o.customer.phone) === phone || normalizePhone(o.shipping.phone) === phone);
 }
-
-/** Orders that belong to an account: placed while signed in, or placed as a guest with the same email. */
-export function ordersForAccount(orders: Order[], email: string): Order[] {
-  const k = email.trim().toLowerCase();
-  return orders.filter((o) => o.accountKey === k || o.customer.email.trim().toLowerCase() === k);
-}
-
-export const FIRST_ORDER_NUMBER = 10240;
-export const SHIPPING_FREE_OVER = STORE.freeShippingThreshold;

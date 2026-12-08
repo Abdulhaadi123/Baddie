@@ -1,8 +1,23 @@
-import { COUPONS, type Coupon } from "@/data/coupons";
-import { DELIVERY_OPTIONS, EXPRESS_CITIES, type DeliveryId } from "@/data/store";
-import { unitPrice, type ProductSummary } from "@/data/catalog";
+import type { ProductSummary, VariantOption } from "@/data/catalog/types";
+import { DEFAULT_SETTINGS, deliveryOptions, expressAvailableIn, type DeliveryId, type StoreSettings } from "@/lib/store-settings";
+import { couponEffect, type PublicCoupon } from "./coupons";
 
+/**
+ * Bag arithmetic, shared by the browser (to show totals) and the server (to price a real order). It is pure: give it
+ * products, a coupon and the shop's delivery settings and it returns numbers. The server never trusts the browser's
+ * totals; it runs this again on the stored prices when an order is placed.
+ */
 export const MAX_QTY = 10;
+
+/** The part of a product that pricing needs. A storefront `ProductSummary` fits, and so does a stored record once adapted. */
+export interface Priceable {
+  id: string;
+  name: string;
+  price: number;
+  salePrice?: number | null;
+  stock: number;
+  variants?: { options: VariantOption[] };
+}
 
 export interface LineInput {
   productId: string;
@@ -10,9 +25,9 @@ export interface LineInput {
   quantity: number;
 }
 
-export interface PricedLine {
+export interface PricedLine<P extends Priceable = ProductSummary> {
   key: string;
-  product: ProductSummary;
+  product: P;
   variantId?: string;
   variantLabel?: string;
   /** millilitres of the chosen size */
@@ -23,24 +38,17 @@ export interface PricedLine {
   compareAt?: number;
   quantity: number;
   total: number;
-  /** units available after this browser's own orders */
+  /** units on the shelf */
   available: number;
 }
 
 export const lineKey = (productId: string, variantId?: string) => (variantId ? `${productId}:${variantId}` : productId);
 
-/** Units sold from the sample stock in this browser, by product id. */
-export type SoldMap = Record<string, number>;
-
-export const unitsLeft = (product: Pick<ProductSummary, "id" | "stock">, sold: SoldMap = {}) =>
-  Math.max(0, product.stock - (sold[product.id] ?? 0));
-
-export function priceLine(product: ProductSummary, variantId: string | undefined, quantity: number, sold: SoldMap = {}): PricedLine {
+export function priceLine<P extends Priceable>(product: P, variantId: string | undefined, quantity: number): PricedLine<P> {
   const option = product.variants?.options.find((o) => o.id === variantId);
   const delta = option?.priceDelta ?? 0;
-  const unit = unitPrice(product, delta);
-  const base = unitsLeft(product, sold);
-  const available = option?.stock !== undefined ? Math.min(option.stock, base) : base;
+  const sale = product.salePrice && product.salePrice < product.price ? product.salePrice : undefined;
+  const unit = (sale ?? product.price) + delta;
   return {
     key: lineKey(product.id, variantId),
     product,
@@ -48,84 +56,69 @@ export function priceLine(product: ProductSummary, variantId: string | undefined
     variantLabel: option ? option.label : undefined,
     ml: option?.ml,
     unit,
-    compareAt: product.salePrice ? product.price + delta : undefined,
+    compareAt: sale ? product.price + delta : undefined,
     quantity,
     total: unit * quantity,
-    available,
+    available: option ? Math.max(0, option.stock ?? 0) : Math.max(0, product.stock),
   };
 }
 
-export type CouponResult =
-  | { ok: true; coupon: Coupon; discount: number; freeShipping: boolean }
-  | { ok: false; reason: string };
+export type PricingSettings = Pick<StoreSettings, "delivery" | "freeShippingThreshold" | "expressCities">;
 
-export function evaluateCoupon(code: string, lines: PricedLine[], coupons: Coupon[] = COUPONS): CouponResult {
-  const coupon = coupons.find((c) => c.code.toLowerCase() === code.trim().toLowerCase());
-  if (!coupon) return { ok: false, reason: "That code is not valid." };
-  if (!coupon.active) return { ok: false, reason: "That code has ended." };
-  const subtotal = lines.reduce((n, l) => n + l.total, 0);
-  if (subtotal < coupon.minSubtotal) {
-    return { ok: false, reason: `Add Rs ${(coupon.minSubtotal - subtotal).toLocaleString("en-PK")} more to use ${coupon.code}.` };
-  }
-  if (coupon.type === "free-shipping") return { ok: true, coupon, discount: 0, freeShipping: true };
-  let discount = coupon.type === "percent" ? Math.round((subtotal * coupon.value) / 100) : Math.min(coupon.value, subtotal);
-  if (coupon.maxDiscount) discount = Math.min(discount, coupon.maxDiscount);
-  return { ok: true, coupon, discount, freeShipping: false };
-}
-
-export interface Totals {
-  lines: PricedLine[];
+export interface Totals<P extends Priceable = ProductSummary> {
+  lines: PricedLine<P>[];
   itemCount: number;
   subtotal: number;
   /** money saved by sale prices (already reflected in subtotal) */
   saleSavings: number;
   couponDiscount: number;
   couponError?: string;
-  coupon?: Coupon;
+  coupon?: PublicCoupon;
   shipping: number;
   shippingLabel: string;
+  deliveryId: DeliveryId;
   expressAvailable: boolean;
   total: number;
   freeShippingRemaining: number;
 }
 
-export function computeTotals(
-  lines: PricedLine[],
-  opts: { couponCode?: string | null; coupons?: Coupon[]; delivery?: DeliveryId; city?: string } = {}
-): Totals {
+export function computeTotals<P extends Priceable>(
+  lines: PricedLine<P>[],
+  opts: { coupon?: PublicCoupon | null; settings: PricingSettings; delivery?: DeliveryId; city?: string }
+): Totals<P> {
   const subtotal = lines.reduce((n, l) => n + l.total, 0);
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
   const saleSavings = lines.reduce((n, l) => n + (l.compareAt ? (l.compareAt - l.unit) * l.quantity : 0), 0);
 
   let couponDiscount = 0;
   let couponError: string | undefined;
-  let coupon: Coupon | undefined;
+  let coupon: PublicCoupon | undefined;
   let freeShippingCoupon = false;
-  if (opts.couponCode && lines.length) {
-    const res = evaluateCoupon(opts.couponCode, lines, opts.coupons);
-    if (res.ok) {
-      coupon = res.coupon;
-      couponDiscount = res.discount;
-      freeShippingCoupon = res.freeShipping;
-    } else couponError = res.reason;
+  if (opts.coupon && lines.length) {
+    const effect = couponEffect(opts.coupon, subtotal);
+    if (effect.ok) {
+      coupon = opts.coupon;
+      couponDiscount = effect.discount;
+      freeShippingCoupon = effect.freeShipping;
+    } else couponError = effect.reason;
   }
 
-  const expressAvailable = !opts.city || EXPRESS_CITIES.includes(opts.city);
-  const deliveryId: DeliveryId = opts.delivery === "express" && expressAvailable ? "express" : "standard";
-  const option = DELIVERY_OPTIONS.find((o) => o.id === deliveryId) ?? DELIVERY_OPTIONS[0];
+  const options = deliveryOptions(opts.settings);
+  const standard = options.find((o) => o.id === "standard") ?? options[0] ?? DEFAULT_SETTINGS.delivery[0];
+  const expressOption = options.find((o) => o.id === "express");
+  const expressAvailable = !!expressOption && expressAvailableIn(opts.settings, opts.city);
+  const option = opts.delivery === "express" && expressOption && expressAvailable ? expressOption : standard;
   const afterDiscount = Math.max(0, subtotal - couponDiscount);
 
   let shipping = option.fee;
   let shippingLabel = option.label;
   if (!lines.length) {
     shipping = 0;
-  } else if (deliveryId === "standard" && (freeShippingCoupon || (option.freeOver !== undefined && afterDiscount >= option.freeOver))) {
+  } else if (option.id === "standard" && (freeShippingCoupon || (option.freeOver !== undefined && afterDiscount >= option.freeOver))) {
     shipping = 0;
     shippingLabel = "Free standard delivery";
   }
 
-  const standard = DELIVERY_OPTIONS[0];
-  const freeShippingRemaining = Math.max(0, (standard.freeOver ?? 0) - afterDiscount);
   return {
     lines,
     itemCount,
@@ -136,8 +129,9 @@ export function computeTotals(
     coupon,
     shipping,
     shippingLabel,
+    deliveryId: option.id,
     expressAvailable,
     total: afterDiscount + shipping,
-    freeShippingRemaining,
+    freeShippingRemaining: Math.max(0, (standard.freeOver ?? 0) - afterDiscount),
   };
 }
