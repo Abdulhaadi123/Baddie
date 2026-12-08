@@ -201,7 +201,7 @@ function Film({ product: initial, choices, className }: Omit<Props, "product"> &
       : stage === 3
         ? { title: product.name, text: product.tagline }
         : added
-          ? { title: "In your bag.", text: "Checkout is two steps away. Pay on delivery or by bank transfer." }
+          ? { title: "In your bag.", text: "Checkout is two steps away. You pay in cash when it arrives." }
           : { title: `Take ${product.name} home.`, text: "Add it to your bag, or read the full story on its page." };
   const panelOpen = stage >= 3;
   const sceneProps = useMemo(() => ({ spec, anim, stage, onBoxActivate: open }), [spec, stage, open]);

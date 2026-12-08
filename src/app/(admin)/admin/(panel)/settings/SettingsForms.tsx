@@ -14,7 +14,7 @@ import {
 
 /**
  * The cards of the Settings screen. Each is its own form with its own save button, so changing the delivery fee does
- * not touch the bank details and a mistake in one card never blocks another.
+ * not touch the other settings and a mistake in one card never blocks another.
  */
 
 const pick = <T extends { id: string }>(list: T[], id: string): T | undefined => list.find((x) => x.id === id);
@@ -127,38 +127,21 @@ export function DeliveryCard({ s }: { s: StoreSettings }) {
 
 /* ------------------------------------------------------------------------------------------------ payment */
 
-function PaymentFields({ prefix, title, option }: { prefix: "cod" | "bank"; title: string; option: StoreSettings["payment"][number] | undefined }) {
-  return (
-    <fieldset className="adm-fieldset adm-optionbox">
-      <legend>{title}</legend>
-      <CheckField name={`${prefix}Enabled`} label="Offer this at checkout" defaultChecked={option?.enabled ?? true} />
-      <div className="adm-form-grid">
-        <Input label="Name" name={`${prefix}Label`} defaultValue={option?.label} required maxLength={40} />
-        <Input label="One-line summary" name={`${prefix}Blurb`} defaultValue={option?.blurb} optional maxLength={140} />
-      </div>
-      <Textarea label="Details" name={`${prefix}Detail`} defaultValue={option?.detail} optional rows={2} maxLength={300} hint="Shown once the customer picks this method." />
-    </fieldset>
-  );
-}
-
 export function PaymentCard({ s }: { s: StoreSettings }) {
+  const cod = pick(s.payment, "cod");
   return (
-    <Card id="payment" title="Payment methods">
+    <Card id="payment" title="Payment">
       <AdminForm action={savePaymentAction}>
         <p className="muted" style={{ margin: 0 }}>
-          Orders are recorded and you mark them as paid by hand. No card payments are connected yet, so there is no gateway to set up here.
+          Cash on delivery is the only way to pay for now. The courier collects the cash, and you mark the order as paid once the money reaches you. No card or bank payments are connected, so all there is to set up here is the wording.
         </p>
-        <PaymentFields prefix="cod" title="Cash on delivery" option={pick(s.payment, "cod")} />
-        <PaymentFields prefix="bank" title="Bank transfer" option={pick(s.payment, "bank-transfer")} />
         <fieldset className="adm-fieldset adm-optionbox">
-          <legend>Bank account shown to customers</legend>
-          <p className="adm-hint" style={{ marginTop: 0 }}>Customers who choose bank transfer see these details on their order page and in their confirmation email. Needed while bank transfer is switched on.</p>
+          <legend>Cash on delivery</legend>
           <div className="adm-form-grid">
-            <Input label="Bank name" name="bankName" defaultValue={s.bank.bankName} optional maxLength={60} autoComplete="off" />
-            <Input label="Account title" name="accountTitle" defaultValue={s.bank.accountTitle} optional maxLength={60} autoComplete="off" />
-            <Input label="Account number" name="accountNumber" defaultValue={s.bank.accountNumber} optional maxLength={60} autoComplete="off" />
-            <Input label="IBAN" name="iban" defaultValue={s.bank.iban} optional maxLength={60} autoComplete="off" />
+            <Input label="Name" name="codLabel" defaultValue={cod?.label} required maxLength={40} />
+            <Input label="One-line summary" name="codBlurb" defaultValue={cod?.blurb} optional maxLength={140} />
           </div>
+          <Textarea label="Details" name="codDetail" defaultValue={cod?.detail} optional rows={2} maxLength={300} hint="Shown at checkout in the payment step." />
         </fieldset>
         <Submit variant="primary">Save payment</Submit>
       </AdminForm>

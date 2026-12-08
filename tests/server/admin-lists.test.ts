@@ -474,15 +474,13 @@ describe("the settings the shop loads", () => {
     expect(loaded.id).toBe("store");
   });
 
-  it("keeps bank details and the edit time off the public side", () => {
-    const settings: StoreSettings = { ...DEFAULT_SETTINGS, updatedAt: "2026-02-02T00:00:00.000Z", bank: { bankName: "Secret Bank", accountTitle: "Hidden Title", accountNumber: "9876543210", iban: "PK00SECRET" } };
+  it("keeps the edit time off the public side", () => {
+    const settings: StoreSettings = { ...DEFAULT_SETTINGS, updatedAt: "2026-02-02T00:00:00.000Z" };
     const publicSide = toPublicSettings(settings);
-    expect(publicSide).not.toHaveProperty("bank");
     expect(publicSide).not.toHaveProperty("updatedAt");
-    const json = JSON.stringify(publicSide);
-    for (const secret of ["Secret Bank", "Hidden Title", "9876543210", "PK00SECRET"]) expect(json).not.toContain(secret);
     expect(publicSide.name).toBe(settings.name);
     expect(publicSide.freeShippingThreshold).toBe(settings.freeShippingThreshold);
+    expect(publicSide.payment).toEqual(settings.payment);
   });
 });
 

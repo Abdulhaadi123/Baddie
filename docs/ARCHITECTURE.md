@@ -100,7 +100,7 @@ Defined once, as plain TypeScript, in `src/server/db/schema.ts`. Each interface 
 | `coupons` | Code, type (percentage, fixed, free standard delivery), minimum spend, cap, dates, usage limit and count, "show on the home page" |
 | `messages`, `subscribers` | Contact-form messages and newsletter sign-ups |
 | `testimonials`, `faq`, `pages` | Editable content; policy pages are lists of sections |
-| `settings` | One record (`store`): contact details, delivery options, payment methods and bank details, free-delivery threshold, announcement bar, principles, home page picks, socials, return window, low-stock level, ordering on or off |
+| `settings` | One record (`store`): contact details, delivery options, the wording of the way to pay (cash on delivery), free-delivery threshold, announcement bar, principles, home page picks, socials, return window, low-stock level, ordering on or off |
 | `outbox` | Emails the shop would have sent (shown in the panel until a mail provider is connected) |
 | `media` | Records of uploaded pictures |
 | `counters` | Named counters; the order number comes from one (starts at `BD-10241`) |
@@ -189,9 +189,9 @@ Order confirmations, status updates, verification and reset links and staff invi
 * The built-in file database and local uploads need a persistent, single-instance disk. They are not for serverless hosts or more than one server; that is the reason to choose a hosted database and storage first.
 * Back up the database, and keep the audit log.
 
-### 6.5 Payments (not built)
+### 6.5 Payments (cash on delivery only)
 
-Cash on delivery and bank transfer are recorded: an order has a `paymentMethod` and `paymentStatus`, and staff mark it paid. A card gateway would add a payment step after the order is created, a webhook that sets `paymentStatus`, and refund calls from the cancel flow (which today only records that a refund is due). Add a Content-Security-Policy with nonces at the same time (see `next.config.ts`).
+Cash on delivery is the only way to pay. An order has a `paymentMethod` (always `cod`) and a `paymentStatus` (`unpaid`, `paid`, `refunded`); staff mark it paid, and delivering it does so automatically. `PaymentMethodId` is a union with one member and `StoreSettings.payment` a list with one entry, so a second method is added by extending both, not by rebuilding checkout; the server refuses any method it does not list. Databases saved while bank transfer existed are tidied when read: only the known methods are kept, the old bank details are dropped and never sent to a browser, and old orders still open. A card gateway would add a payment step after the order is created, a webhook that sets `paymentStatus`, and refund calls from the cancel flow (which today only records that a refund is due). Add a Content-Security-Policy with nonces at the same time (see `next.config.ts`).
 
 ## 7. Authentication, roles and the admin panel
 

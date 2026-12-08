@@ -80,10 +80,13 @@ describe("moving an order along", () => {
     expect(stored.internalNotes.at(-1)?.text).toMatch(/Cash collected/);
   });
 
-  it("leaves a bank-transfer order's payment alone when it is delivered", async () => {
-    const o = await order(t, { paymentMethod: "bank-transfer" });
+  it("leaves the payment alone when it was already settled before delivery", async () => {
+    const o = await order(t);
+    await setPaymentStatus(t.ctx, staff, o.id, "paid", "Paid early by the customer");
     await setOrderStatus(t.ctx, staff, o.id, { status: "delivered" });
-    expect((await t.ctx.db.get("orders", o.id))!.paymentStatus).toBe("awaiting-transfer");
+    const stored = (await t.ctx.db.get("orders", o.id))!;
+    expect(stored.paymentStatus).toBe("paid");
+    expect(stored.internalNotes.filter((n) => /Cash collected/.test(n.text))).toHaveLength(0);
   });
 });
 
@@ -91,24 +94,31 @@ describe("payment", () => {
   let t: TestContext;
   beforeEach(async () => (t = await createTestContext({ seed: true })));
 
-  it("takes a bank transfer from awaiting to paid and then refunded, noting each change", async () => {
-    const o = await order(t, { paymentMethod: "bank-transfer" });
-    expect(o.paymentStatus).toBe("awaiting-transfer");
-    expect((await setPaymentStatus(t.ctx, staff, o.id, "paid", "Meezan, ref 8841")).ok).toBe(true);
+  it("takes a payment from unpaid to paid and then refunded, noting each change", async () => {
+    const o = await order(t);
+    expect(o.paymentStatus).toBe("unpaid");
+    expect((await setPaymentStatus(t.ctx, staff, o.id, "paid", "Courier remitted, slip 8841")).ok).toBe(true);
     expect((await setPaymentStatus(t.ctx, staff, o.id, "refunded")).ok).toBe(true);
     const stored = (await t.ctx.db.get("orders", o.id))!;
     expect(stored.paymentStatus).toBe("refunded");
-    expect(stored.internalNotes.map((n) => n.text)).toEqual(["Payment: Awaiting transfer → Paid. Meezan, ref 8841", "Payment: Paid → Refunded"]);
+    expect(stored.internalNotes.map((n) => n.text)).toEqual(["Payment: Pay on delivery → Paid. Courier remitted, slip 8841", "Payment: Paid → Refunded"]);
     expect(await setPaymentStatus(t.ctx, staff, o.id, "paid")).toMatchObject({ ok: false }); // a refunded order is closed
   });
 
-  it("rejects states that make no sense for the way the customer pays", async () => {
-    const cod = await order(t);
-    const bank = await order(t, { paymentMethod: "bank-transfer" });
-    expect(await setPaymentStatus(t.ctx, staff, cod.id, "awaiting-transfer")).toMatchObject({ ok: false });
-    expect(await setPaymentStatus(t.ctx, staff, bank.id, "unpaid")).toMatchObject({ ok: false });
-    expect(await setPaymentStatus(t.ctx, staff, cod.id, "refunded")).toMatchObject({ ok: false }); // nothing was received
-    expect(await setPaymentStatus(t.ctx, staff, cod.id, "unpaid")).toMatchObject({ ok: false }); // already so
+  it("rejects payment changes that make no sense", async () => {
+    const o = await order(t);
+    expect(await setPaymentStatus(t.ctx, staff, o.id, "refunded")).toMatchObject({ ok: false }); // nothing was received
+    expect(await setPaymentStatus(t.ctx, staff, o.id, "unpaid")).toMatchObject({ ok: false }); // already so
+    expect(await setPaymentStatus(t.ctx, staff, o.id, "awaiting-transfer" as never)).toMatchObject({ ok: false, error: "That is not a valid payment status." }); // a status from an old page
+    expect(await setPaymentStatus(t.ctx, staff, "ord_missing", "paid")).toMatchObject({ ok: false });
+    expect((await t.ctx.db.get("orders", o.id))!.paymentStatus).toBe("unpaid");
+  });
+
+  it("lets a payment marked paid by mistake go back to unpaid, until it is refunded", async () => {
+    const o = await order(t);
+    expect((await setPaymentStatus(t.ctx, staff, o.id, "paid")).ok).toBe(true);
+    expect((await setPaymentStatus(t.ctx, staff, o.id, "unpaid", "Marked by mistake")).ok).toBe(true);
+    expect((await t.ctx.db.get("orders", o.id))!.paymentStatus).toBe("unpaid");
   });
 });
 
@@ -177,7 +187,7 @@ describe("cancelling on the shop's side", () => {
   });
 
   it("flags a refund when the order was already paid", async () => {
-    const o = await order(t, { paymentMethod: "bank-transfer" });
+    const o = await order(t);
     await setPaymentStatus(t.ctx, staff, o.id, "paid");
     await cancelOrderByShop(t.ctx, staff, o.id, { reason: "Out of stock at courier", notify: false });
     const stored = (await t.ctx.db.get("orders", o.id))!;
@@ -194,7 +204,7 @@ describe("finding orders", () => {
   it("filters by status and payment, searches names, numbers, phones and tracking, and counts for the tabs", async () => {
     const a = await order(t);
     t.clock.advance(60_000);
-    const b = await order(t, { email: "omar@example.com", shipping: { ...address, fullName: "Omar Farooq", phone: "0321 7654321", city: "Karachi", province: "Sindh" }, paymentMethod: "bank-transfer" });
+    const b = await order(t, { email: "omar@example.com", shipping: { ...address, fullName: "Omar Farooq", phone: "0321 7654321", city: "Karachi", province: "Sindh" } });
     t.clock.advance(60_000);
     await setOrderStatus(t.ctx, staff, a.id, { status: "delivered" });
     await setTracking(t.ctx, staff, b.id, { courier: "Leopards", number: "LP-5521", url: "" });
@@ -204,7 +214,8 @@ describe("finding orders", () => {
     expect(all.counts).toMatchObject({ all: 2, open: 1, pending: 1, delivered: 1 });
     expect((await listOrders(t.ctx.db, { status: "open" })).rows.map((o) => o.id)).toEqual([b.id]);
     expect((await listOrders(t.ctx.db, { status: "delivered" })).rows.map((o) => o.id)).toEqual([a.id]);
-    expect((await listOrders(t.ctx.db, { payment: "awaiting-transfer" })).rows.map((o) => o.id)).toEqual([b.id]);
+    expect((await listOrders(t.ctx.db, { payment: "paid" })).rows.map((o) => o.id)).toEqual([a.id]); // delivered, so the courier collected the cash
+    expect((await listOrders(t.ctx.db, { payment: "unpaid" })).rows.map((o) => o.id)).toEqual([b.id]);
     expect((await listOrders(t.ctx.db, { q: "omar" })).rows.map((o) => o.id)).toEqual([b.id]);
     expect((await listOrders(t.ctx.db, { q: "#" + b.number.slice(3) })).rows.map((o) => o.id)).toEqual([b.id]);
     expect((await listOrders(t.ctx.db, { q: "03217654321" })).rows.map((o) => o.id)).toEqual([b.id]);

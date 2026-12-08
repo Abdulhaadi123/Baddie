@@ -139,7 +139,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <KV rows={[["How", paymentMethodLabel(settings, order.paymentMethod)], ["Status", <PaymentBadge key="s" status={order.paymentStatus} />], ["Amount", formatPKR(order.total)]]} />
             {canPay && order.paymentStatus !== "refunded" && (
               <div className="row" style={{ marginTop: "0.9rem" }}>
-                {(order.paymentStatus === "unpaid" || order.paymentStatus === "awaiting-transfer") && (
+                {order.paymentStatus !== "paid" && (
                   <ActionButton action={paymentAction} fields={{ id: order.id, status: "paid" }} variant="accent" size="md" confirm={`Mark ${formatPKR(order.total)} as received?`}>
                     Mark as paid
                   </ActionButton>
@@ -151,7 +151,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 )}
               </div>
             )}
-            {order.paymentMethod === "bank-transfer" && order.paymentStatus === "awaiting-transfer" && <p className="adm-hint" style={{ marginTop: "0.6rem" }}>Check the transfer reached the account, then mark it paid and confirm the order.</p>}
+            {order.paymentStatus === "unpaid" && order.status !== "cancelled" && <p className="adm-hint" style={{ marginTop: "0.6rem" }}>The courier collects the cash when the parcel arrives. Mark it paid once the money has reached you.</p>}
           </Card>
 
           {canUpdate && (

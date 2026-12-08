@@ -61,7 +61,7 @@ To check the 3D at each quality tier add `?gfx=off`, `?gfx=low` or `?gfx=high` t
 | `/collections`, `/collections/[id]` | The collections the shop has switched on |
 | `/product/[slug]` | 3D viewer, studio view and photos, notes pyramid, size picker, quantity, Add to bag, Buy now, wishlist, delivery and returns, related fragrances, "unbox this one". Drafts and archived products answer 404 |
 | `/unbox` (`?p=<slug>`) | The five-scene unboxing: the box approaches, the lid opens, the bottle rises, inspect it, take it home (add to bag from inside the film) |
-| `/cart`, `/checkout`, `/order-confirmation` | Bag with coupons (checked on the server), gift wrap and note, delivery options; checkout with validation, cash on delivery or bank transfer (no payment is taken); a paused shop shows its message instead |
+| `/cart`, `/checkout`, `/order-confirmation` | Bag with coupons (checked on the server), gift wrap and note, delivery options; checkout with validation, paid by cash on delivery (the only way to pay for now; nothing is charged online); a paused shop shows its message instead |
 | `/track-order` | Order number plus the email or phone used at checkout, or the signed link from the confirmation email; status timeline with the courier's tracking; cancel while the order is still pending or confirmed |
 | `/register`, `/verify-email`, `/login`, `/forgot-password`, `/reset-password`, `/account` | Real accounts: email verification, reset by emailed link, sign-in lockout. Overview, order history, saved addresses, wishlist (synced to the account), details and password |
 | `/wishlist` | Saved fragrances, add everything to the bag |
@@ -129,7 +129,7 @@ Be straight with customers and investors about this list before launch.
 
 * The other 20 fragrances (seven more Flag colours, plus the Signature, Luxury and Daylight Toilette lines) and the five gift and discovery sets: names, notes, descriptions, prices, stock, longevity claims and bottle shapes are invented to give the store a full catalogue. Red Flag's notes, price and stock are placeholders too. The starting data is in `src/server/seed/`; it is only used to fill an empty database.
 * The four testimonials are placeholder lines flagged as sample and shown with a "Sample" label. Do not present them as customer reviews; replace them or switch them off.
-* Contact email (`hello@baddie.example`), bank details, WhatsApp number, opening hours, delivery fees and the free-delivery threshold (Settings). The dashboard checklist reminds the owner of each.
+* Contact email (`hello@baddie.example`), WhatsApp number, opening hours, delivery fees and the free-delivery threshold (Settings). The dashboard checklist reminds the owner of each.
 * Privacy, terms, shipping and returns text is template copy, not legal advice. Have it reviewed; the panel flags each page until you tick it off.
 * The wordmark is a redraw of the one in the photographs, so it is not pixel-exact. The brand photographs are 854 px wide (WhatsApp exports), fine for tiles, soft on large screens. Social links are empty on purpose.
 * The inside of the box (satin, cradle, ribbon) is illustrated, not photographed. The unboxing page says so.
@@ -137,7 +137,7 @@ Be straight with customers and investors about this list before launch.
 
 **Not built yet:**
 
-* **Payments.** Cash on delivery and bank transfer are recorded and the owner marks an order paid by hand. No gateway, no card, no refund processing (a cancellation notes that a refund is due).
+* **Payments.** Cash on delivery is the only way to pay. The courier collects the cash and the owner marks an order paid by hand (an order is marked paid automatically when it is delivered). No gateway, no card, no refund processing (a cancellation notes that a refund is due).
 * **Real email.** Order confirmations, verification and reset links, and staff invitations are written to the email outbox in the admin panel instead of being sent, so every flow works end to end until a provider is connected.
 * **A hosted database and cloud file storage**, to be chosen (see [docs/ARCHITECTURE.md, section 6](docs/ARCHITECTURE.md#6-choosing-a-database-storage-and-email)).
 * **Two-factor sign-in** for staff, and a courier integration (the owner types the tracking number and link).

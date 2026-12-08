@@ -1,87 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { Banknote, Check, Copy, MessageCircle, Package, PhoneCall, Truck, UserRound } from "lucide-react";
+import { Check, Package, PhoneCall, Truck, UserRound } from "lucide-react";
 import { useCatalog } from "@/components/catalog/CatalogProvider";
 import { PageIntro } from "@/components/shop/PageIntro";
 import { TLink } from "@/components/shell/Transition";
 import type { Order } from "@/lib/commerce/orders";
-import { cn } from "@/lib/cn";
 import { formatDate, formatPKR } from "@/lib/format";
-import { whatsappLink, type BankDetails } from "@/lib/store-settings";
 import { CancelOrder, OrderDetails, OrderItems, OrderTotals, StatusPill } from "./OrderParts";
-
-function CopyRow({ label, value, shown }: { label: string; value: string; shown?: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl bg-fg/[0.04] px-4 py-3">
-      <div className="min-w-0">
-        <dt className="micro">{label}</dt>
-        <dd className="tnum mt-0.5 break-words font-display text-[0.98rem] font-bold">{shown ?? value}</dd>
-      </div>
-      <button
-        type="button"
-        onClick={() => {
-          void navigator.clipboard?.writeText(value).catch(() => undefined);
-          setDone(true);
-          window.setTimeout(() => setDone(false), 1600);
-        }}
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface shadow-paper ring-1 ring-fg/10 transition-colors hover:bg-fg hover:text-bg"
-        aria-label={`Copy ${label.toLowerCase()}`}
-      >
-        {done ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-        <span className="sr-only" aria-live="polite">{done ? "Copied" : ""}</span>
-      </button>
-    </div>
-  );
-}
-
-function BankCard({ order, bank }: { order: Order; bank: BankDetails }) {
-  const { settings } = useCatalog();
-  const wa = whatsappLink(settings, `Hello ${settings.name}, I have paid for order ${order.number} (${formatPKR(order.total)}). Receipt attached.`);
-  const mail = `mailto:${settings.email}?subject=${encodeURIComponent(`Payment receipt for ${order.number}`)}`;
-  return (
-    <section className="card p-6 ring-2 !ring-flag/25 sm:p-8" aria-labelledby="bank-h">
-      <h2 id="bank-h" className="flex items-center gap-3 font-display text-[1.2rem] font-bold">
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-flag text-white">
-          <Banknote className="h-4.5 w-4.5" aria-hidden="true" />
-        </span>
-        Pay by bank transfer
-      </h2>
-      <p className="mt-3 max-w-[56ch] text-[0.95rem] leading-relaxed text-muted">
-        Send <strong className="tnum text-fg">{formatPKR(order.total)}</strong> to the account below and write <strong className="text-fg">{order.number}</strong> in the transfer note. Your order is confirmed
-        once the money reaches us.
-      </p>
-      <dl className="mt-6 grid gap-3 sm:grid-cols-2">
-        <CopyRow label="Bank" value={bank.bankName} />
-        <CopyRow label="Account title" value={bank.accountTitle} />
-        <CopyRow label="Account number" value={bank.accountNumber} />
-        <CopyRow label="IBAN" value={bank.iban} />
-        <CopyRow label="Amount" value={String(Math.round(order.total))} shown={formatPKR(order.total)} />
-        <CopyRow label="Reference" value={order.number} />
-      </dl>
-      <div className="mt-6 flex flex-wrap gap-3">
-        {wa && (
-          <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-solid btn-sm">
-            <MessageCircle className="h-4 w-4" aria-hidden="true" /> Send the receipt on WhatsApp
-          </a>
-        )}
-        <a href={mail} className={cn("btn btn-sm", wa ? "btn-ghost" : "btn-solid")}>
-          Email the receipt
-        </a>
-      </div>
-    </section>
-  );
-}
 
 function NextSteps({ order }: { order: Order }) {
   const { settings } = useCatalog();
-  const bank = order.paymentMethod === "bank-transfer";
   const steps = [
     {
-      icon: bank ? Banknote : PhoneCall,
-      title: bank ? "We wait for your transfer" : "We call to confirm",
-      text: bank ? "As soon as the money lands, we confirm the order and start packing." : `A member of the team confirms your address on ${order.shipping.phone}. ${settings.hours}.`,
+      icon: PhoneCall,
+      title: "We call to confirm",
+      text: `A member of the team confirms your address on ${order.shipping.phone}. ${settings.hours}.`,
     },
     {
       icon: Package,
@@ -91,7 +25,7 @@ function NextSteps({ order }: { order: Order }) {
     {
       icon: Truck,
       title: "It arrives",
-      text: `${order.delivery.label}, ${order.delivery.eta}.${bank ? "" : ` Keep ${formatPKR(order.total)} ready for the courier.`}`,
+      text: `${order.delivery.label}, ${order.delivery.eta}. Keep ${formatPKR(order.total)} in cash ready for the courier.`,
     },
   ];
   return (
@@ -117,13 +51,12 @@ function NextSteps({ order }: { order: Order }) {
 
 /**
  * The page shown right after checkout. The server has already checked that this browser holds the signed link for the
- * order (or is signed in as its owner), and only hands over the bank details when the order is paid by transfer.
+ * order (or is signed in as its owner).
  */
-export function ConfirmationPage({ order: initial, token, bank, mine, registerHref }: { order: Order; token: string | null; bank: BankDetails | null; mine: boolean; registerHref: string }) {
+export function ConfirmationPage({ order: initial, token, mine, registerHref }: { order: Order; token: string | null; mine: boolean; registerHref: string }) {
   const [updated, setUpdated] = useState<Order | null>(null);
   const order = updated ?? initial;
   const first = order.customer.name.trim().split(/\s+/)[0] || "there";
-  const bankDue = !!bank && order.paymentMethod === "bank-transfer" && order.paymentStatus === "awaiting-transfer" && order.status !== "cancelled";
   const trackHref = `/track-order?order=${encodeURIComponent(order.number)}${token ? `&t=${encodeURIComponent(token)}` : ""}`;
 
   return (
@@ -158,7 +91,6 @@ export function ConfirmationPage({ order: initial, token, bank, mine, registerHr
 
       <div className="page-container grid items-start gap-8 pb-16 pt-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12 lg:pb-24">
         <div className="min-w-0 space-y-5">
-          {bankDue && bank && <BankCard order={order} bank={bank} />}
           {order.status !== "cancelled" && <NextSteps order={order} />}
           <section className="card p-6 sm:p-8" aria-labelledby="items-h">
             <h2 id="items-h" className="font-display text-[1.2rem] font-bold">

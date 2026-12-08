@@ -153,7 +153,7 @@ export function CartDrawer() {
                 <dt className="eyebrow">Subtotal</dt>
                 <dd className="display-sm tnum">{formatPKR(pricing.subtotal)}</dd>
               </dl>
-              <p className="micro mt-2">Delivery and any code are applied at checkout. Pay on delivery or by bank transfer.</p>
+              <p className="micro mt-2">Delivery and any code are applied at checkout. You pay in cash when it arrives.</p>
               <div className="mt-5 grid gap-3">
                 <TLink href="/checkout" onClick={close} className="btn btn-flag btn-lg w-full">
                   Checkout

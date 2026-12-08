@@ -7,7 +7,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { first, type SearchParams } from "@/lib/search-params";
 import { getCustomerSession } from "@/server/auth/customer-dal";
 import { getContext } from "@/server/context";
-import { loadSettings } from "@/server/services/catalog";
 import { getCustomerOrder, getOrderByToken, toPublicOrder } from "@/server/services/orders";
 import type { OrderRecord } from "@/server/db/schema";
 
@@ -48,9 +47,7 @@ export default async function OrderConfirmationRoute({ searchParams }: { searchP
   }
 
   const order = toPublicOrder(record);
-  // the account number is only revealed to someone who is about to pay by transfer
-  const bank = order.paymentMethod === "bank-transfer" && order.paymentStatus === "awaiting-transfer" && order.status !== "cancelled" ? (await loadSettings(ctx.db)).bank : null;
   const mine = !!session && record.customerId === session.customer.id;
   const registerHref = `/register?order=${encodeURIComponent(order.number)}${token ? `&t=${encodeURIComponent(token)}` : ""}&next=${encodeURIComponent("/account")}`;
-  return <ConfirmationPage order={order} token={token || null} bank={bank} mine={mine} registerHref={registerHref} />;
+  return <ConfirmationPage order={order} token={token || null} mine={mine} registerHref={registerHref} />;
 }

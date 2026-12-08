@@ -4,12 +4,16 @@
  * panel under Settings; this file holds the types, the defaults used to seed a new database, and a few pure helpers
  * that both the server and the browser use.
  *
- * The defaults are PLACEHOLDERS. The contact email, bank details and delivery fees must be replaced from the admin panel
- * before launch. Nothing here talks to a real bank, courier or payment gateway.
+ * The defaults are PLACEHOLDERS. The contact email and delivery fees must be replaced from the admin panel before launch.
+ * Nothing here talks to a real courier or payment gateway: for now the only way to pay is cash on delivery.
  */
 
 export type DeliveryId = "standard" | "express";
-export type PaymentMethodId = "cod" | "bank-transfer";
+/**
+ * The ways to pay. Cash on delivery is the only one for now; a card or wallet method added later becomes a second member
+ * here and a second entry in `StoreSettings.payment`.
+ */
+export type PaymentMethodId = "cod";
 
 export interface DeliveryOption {
   id: DeliveryId;
@@ -28,13 +32,6 @@ export interface PaymentOption {
   blurb: string;
   detail: string;
   enabled: boolean;
-}
-
-export interface BankDetails {
-  bankName: string;
-  accountTitle: string;
-  accountNumber: string;
-  iban: string;
 }
 
 export interface Principle {
@@ -67,7 +64,6 @@ export interface StoreSettings {
   delivery: DeliveryOption[];
   expressCities: string[];
   payment: PaymentOption[];
-  bank: BankDetails;
   announcement: { enabled: boolean; text: string; href: string };
   /** the product shown in the hero and the default for the 3D unboxing */
   heroProductId: string;
@@ -80,8 +76,8 @@ export interface StoreSettings {
   updatedAt: string;
 }
 
-/** Settings every visitor may see. The bank account is deliberately left out: it is shown only to someone who has just ordered by bank transfer. */
-export type PublicSettings = Omit<StoreSettings, "bank" | "updatedAt">;
+/** Settings every visitor may see: all of them, except when they were last changed. */
+export type PublicSettings = Omit<StoreSettings, "updatedAt">;
 
 export const DEFAULT_SETTINGS: StoreSettings = {
   name: "BADDIE",
@@ -117,20 +113,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
       detail: "Please keep the exact amount ready. You can check the parcel before paying.",
       enabled: true,
     },
-    {
-      id: "bank-transfer",
-      label: "Bank transfer",
-      blurb: "Pay by bank transfer, then share the receipt.",
-      detail: "We show the account details on the next page. Your order is confirmed once the transfer is received.",
-      enabled: true,
-    },
   ],
-  bank: {
-    bankName: "Your bank name",
-    accountTitle: "BADDIE (sample)",
-    accountNumber: "0000-0000000-00",
-    iban: "PK00 XXXX 0000 0000 0000 0000",
-  },
   announcement: { enabled: false, text: "", href: "" },
   heroProductId: "red-flag",
   homeFeaturedIds: ["red-flag", "velvet-crown", "noir-intent", "sweet-trouble", "cold-shoulder", "gilded-rebel", "citrus-riot", "pearl-menace"],
@@ -149,8 +132,12 @@ export function deliveryOptions(s: Pick<StoreSettings, "delivery" | "freeShippin
 
 export const paymentOptions = (s: Pick<StoreSettings, "payment">): PaymentOption[] => s.payment.filter((p) => p.enabled);
 
-export const paymentMethodLabel = (s: Pick<StoreSettings, "payment">, id: PaymentMethodId): string =>
-  s.payment.find((p) => p.id === id)?.label ?? (id === "cod" ? "Cash on delivery" : "Bank transfer");
+/** The name of a way to pay. An order placed under an older set of methods may name one that no longer exists, so any id is accepted. */
+export const paymentMethodLabel = (s: Pick<StoreSettings, "payment">, id: string): string => {
+  const known = s.payment.find((p) => p.id === id)?.label;
+  if (known) return known;
+  return id === "cod" ? "Cash on delivery" : id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, " ");
+};
 
 export const whatsappLink = (s: Pick<StoreSettings, "whatsappNumber">, text = "Hello BADDIE, I have a question about an order."): string | null =>
   s.whatsappNumber ? `https://wa.me/${s.whatsappNumber}?text=${encodeURIComponent(text)}` : null;

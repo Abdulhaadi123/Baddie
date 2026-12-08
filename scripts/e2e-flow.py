@@ -3,7 +3,7 @@
 
 Walks the whole customer side against a running site: guest checkout (cash on delivery), confirmation and tracking, signing up
 (the guest order only joins the account once the email is verified), email verification and password reset through the mail
-outbox, wishlist sync across sign-out / sign-in, discount codes, bank-transfer checkout, cancelling an order, saved addresses,
+outbox, wishlist sync across sign-out / sign-in, discount codes, a cash-on-delivery checkout with no other way to pay, cancelling an order, saved addresses,
 every static page, the contact form and the newsletter.
 Prints PASS/FAIL per step plus any console problems, and exits 1 if anything failed.
 
@@ -202,7 +202,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(1500)
     ok("wishlist comes back after signing in", page.locator("section[aria-label='Saved fragrances'] article[data-product-card]").count() == 1)
 
-    # ---------------------------------------------------------------- 8. discount code and bank transfer
+    # ---------------------------------------------------------------- 8. discount code, and cash on delivery as the only way to pay
     add_to_bag("black-flag")
     go("/cart", 1500)
     page.get_by_label("Discount code").fill("nonsense")
@@ -218,7 +218,9 @@ with sync_playwright() as p:
     page.wait_for_timeout(1500)
     ok("checkout is prefilled for a signed-in shopper", page.get_by_label("Email", exact=True).input_value() == EMAIL)
     ok("the saved address is offered and chosen", page.get_by_role("radiogroup", name="Saved addresses").count() == 1 and page.locator("#ship-line1").count() == 0)
-    page.get_by_role("radio", name=re.compile(r"^Bank transfer")).check(force=True)
+    pay = page.get_by_role("radiogroup", name="Payment method")
+    ok("cash on delivery is the only way to pay, and it is chosen", pay.get_by_role("radio").count() == 1 and pay.get_by_role("radio", name=re.compile(r"^Cash on delivery")).is_checked())
+    ok("checkout offers no bank transfer", page.get_by_text(re.compile(r"bank transfer|IBAN|account number", re.I)).count() == 0)
     page.get_by_label(re.compile(r"I have read and accept")).check()
     page.get_by_role("button", name=re.compile(r"Place order")).click()
     page.wait_for_url(re.compile(r"/order-confirmation"), timeout=25000)
@@ -226,7 +228,7 @@ with sync_playwright() as p:
     m2 = re.search(r"order=(BD-\d+)", page.url)
     order2 = m2.group(1) if m2 else ""
     ok("second order placed", bool(order2) and order2 != order_no, order2)
-    ok("bank transfer shows the account details", page.get_by_text(re.compile(r"Account (number|title)", re.I)).count() > 0)
+    ok("the confirmation page tells them to keep the cash ready, and shows no bank account", page.get_by_text(re.compile(r"in cash ready for the courier", re.I)).count() > 0 and page.get_by_text(re.compile(r"Account (number|title)|IBAN", re.I)).count() == 0)
     ok("discount is on the order", page.get_by_text("BADDIE10").count() > 0)
 
     # ---------------------------------------------------------------- 9. password reset

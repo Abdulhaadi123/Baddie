@@ -21,14 +21,14 @@ export const ALL_STATUSES: OrderStatus[] = [...ORDER_STATUSES.map((s) => s.id), 
 
 export const PAYMENT_STATUSES = [
   { id: "unpaid", label: "Pay on delivery" },
-  { id: "awaiting-transfer", label: "Awaiting transfer" },
   { id: "paid", label: "Paid" },
   { id: "refunded", label: "Refunded" },
 ] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number]["id"];
 
 export const statusLabel = (s: OrderStatus) => (s === "cancelled" ? "Cancelled" : ORDER_STATUSES.find((x) => x.id === s)?.label ?? s);
-export const paymentLabel = (s: PaymentStatus) => PAYMENT_STATUSES.find((x) => x.id === s)?.label ?? s;
+/** A status an order saved under an older set of statuses may still carry is shown in plain words rather than as a raw id. */
+export const paymentLabel = (s: string) => PAYMENT_STATUSES.find((x) => x.id === s)?.label ?? s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, " ");
 
 export interface Address {
   fullName: string;
@@ -102,8 +102,10 @@ export const isCancellable = (o: Pick<Order, "status">) => o.status === "pending
 export const FIRST_ORDER_NUMBER = 10240;
 export const formatOrderNumber = (n: number) => `BD-${n}`;
 
+/** Cash on delivery is collected by the courier, so every new order starts unpaid. A method paid in advance would start elsewhere. */
 export function initialPaymentStatus(method: PaymentMethodId): PaymentStatus {
-  return method === "cod" ? "unpaid" : "awaiting-transfer";
+  void method;
+  return "unpaid";
 }
 
 /** The next step in the delivery journey, or null at the end / when cancelled. */

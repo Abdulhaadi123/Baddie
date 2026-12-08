@@ -45,14 +45,10 @@ export function problemWithSettings(s: StoreSettings, products: { id: string; st
   if (!s.delivery.some((d) => d.enabled)) return bad("Keep at least one delivery option on, or customers cannot check out.", "delivery");
   if (s.expressCities.length > 60 || s.expressCities.some((c) => !c.trim() || c.length > 40)) return bad("The express city list is too long or has an empty entry.", "expressCities");
 
-  if (s.payment.map((p) => p.id).sort().join() !== "bank-transfer,cod") return bad("Both payment methods must stay in the list.", "payment");
+  // cash on delivery is the only way to pay for now, so it has to stay listed and switched on or nobody can check out
+  if (s.payment.map((p) => p.id).sort().join() !== "cod") return bad("Cash on delivery must stay in the list of ways to pay.", "payment");
   for (const p of s.payment) if (!p.label.trim() || p.label.length > 40 || p.blurb.length > 140 || p.detail.length > 300) return bad(`Check the ${p.id} payment name and text.`, "payment");
-  if (!s.payment.some((p) => p.enabled)) return bad("Keep at least one way to pay switched on, or customers cannot check out.", "payment");
-  if (s.payment.find((p) => p.id === "bank-transfer")?.enabled) {
-    const b = s.bank;
-    if (!b.bankName.trim() || !b.accountTitle.trim() || b.accountNumber.trim().length < 4) return bad("Bank transfer is on, so the bank name, account title and account number are needed.", "bank");
-    if ([b.bankName, b.accountTitle, b.accountNumber, b.iban].some((v) => v.length > 60)) return bad("A bank detail is too long.", "bank");
-  }
+  if (!s.payment.some((p) => p.enabled)) return bad("Cash on delivery is the only way to pay, so it has to stay switched on.", "payment");
 
   if (s.announcement.enabled && (!s.announcement.text.trim() || s.announcement.text.length > 140)) return bad("The announcement needs text of up to 140 characters.", "announcement");
   if (s.announcement.href && !isInternalHref(s.announcement.href) && !/^https:\/\/\S+$/i.test(s.announcement.href)) return bad("The announcement link must start with / or https://", "announcement");
@@ -80,7 +76,7 @@ export async function updateSettings(ctx: Ctx, actor: Actor, patch: Partial<Omit
     const changed = (Object.keys(patch) as (keyof StoreSettings)[]).filter((k) => JSON.stringify(current[k]) !== JSON.stringify(next[k]));
     if (!changed.length) return { ok: true, settings: current };
     const settings = await tx.upsert("settings", next);
-    // the audit lists WHICH settings changed, never their values (bank details are in here)
+    // the audit lists WHICH settings changed, never their values
     await writeAudit(tx, actor, { action: "settings.update", entity: "settings", entityId: "store", summary: `Changed ${changed.join(", ")}`, meta: { changed } }, now);
     return { ok: true, settings };
   });
@@ -96,11 +92,9 @@ export interface SetupItem {
 
 export async function setupChecklist(db: Reader): Promise<SetupItem[]> {
   const [s, products, staff] = await Promise.all([loadSettings(db), db.find("products", { where: { status: "active" } }), db.find("staff")]);
-  const bankOn = s.payment.find((p) => p.id === "bank-transfer")?.enabled ?? false;
   return [
     { id: "email", label: "Set the email that order alerts and customer replies use", done: s.email !== DEFAULT_SETTINGS.email, href: "/admin/settings#contact" },
     { id: "whatsapp", label: "Add your WhatsApp number (or leave it off on purpose)", done: s.whatsappNumber !== "", href: "/admin/settings#contact" },
-    { id: "bank", label: "Replace the sample bank details, or switch bank transfer off", done: !bankOn || (s.bank.accountNumber !== DEFAULT_SETTINGS.bank.accountNumber && !/sample/i.test(s.bank.accountTitle)), href: "/admin/settings#payment" },
     { id: "delivery", label: "Check the delivery fees and free-delivery limit", done: JSON.stringify(s.delivery) !== JSON.stringify(DEFAULT_SETTINGS.delivery) || s.freeShippingThreshold !== DEFAULT_SETTINGS.freeShippingThreshold, href: "/admin/settings#delivery" },
     { id: "products", label: "Put at least one fragrance on sale", done: products.length > 0, href: "/admin/products" },
     { id: "team", label: "Invite a second person so the shop is not tied to one login", done: staff.filter((m) => !m.disabled).length > 1, href: "/admin/staff" },

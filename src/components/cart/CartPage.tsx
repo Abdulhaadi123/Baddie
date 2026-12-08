@@ -182,7 +182,7 @@ export function CartPage() {
             Continue shopping
           </TLink>
         </div>
-        <p className="micro text-center">Pay on delivery or by bank transfer. No card details are taken on this site.</p>
+        <p className="micro text-center">You pay in cash when it arrives. No card details are taken on this site.</p>
       </aside>
     </div>
   );

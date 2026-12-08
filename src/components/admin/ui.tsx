@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { ORDER_STATUSES, PAYMENT_STATUSES, type OrderStatus, type PaymentStatus } from "@/lib/commerce/orders";
+import { ORDER_STATUSES, paymentLabel, type OrderStatus, type PaymentStatus } from "@/lib/commerce/orders";
 
 /** Plain presentational pieces for the admin screens. No state, so they work in server and client components alike. */
 
@@ -155,14 +155,15 @@ const ORDER_TONE: Record<OrderStatus, Tone> = {
   delivered: "ok",
   cancelled: "bad",
 };
-const PAYMENT_TONE: Record<PaymentStatus, Tone> = { unpaid: "neutral", "awaiting-transfer": "warn", paid: "ok", refunded: "bad" };
+const PAYMENT_TONE: Record<PaymentStatus, Tone> = { unpaid: "neutral", paid: "ok", refunded: "bad" };
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   return <Badge tone={ORDER_TONE[status]}>{status === "cancelled" ? "Cancelled" : ORDER_STATUSES.find((s) => s.id === status)?.label ?? status}</Badge>;
 }
 
 export function PaymentBadge({ status }: { status: PaymentStatus }) {
-  return <Badge tone={PAYMENT_TONE[status]}>{PAYMENT_STATUSES.find((s) => s.id === status)?.label ?? status}</Badge>;
+  // an order saved under an older set of statuses still gets a readable, neutral-to-warning badge instead of a blank one
+  return <Badge tone={PAYMENT_TONE[status] ?? "warn"}>{paymentLabel(status)}</Badge>;
 }
 
 /** Search params as the pages receive them. */

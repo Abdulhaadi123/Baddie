@@ -12,7 +12,6 @@ const settings = (change: (s: StoreSettings) => void): StoreSettings => {
 };
 const standard = (s: StoreSettings) => s.delivery.find((d) => d.id === "standard")!;
 const express = (s: StoreSettings) => s.delivery.find((d) => d.id === "express")!;
-const bankTransfer = (s: StoreSettings) => s.payment.find((p) => p.id === "bank-transfer")!;
 const cod = (s: StoreSettings) => s.payment.find((p) => p.id === "cod")!;
 
 const REFUSED: [string, (s: StoreSettings) => void, string | undefined][] = [
@@ -52,15 +51,12 @@ const REFUSED: [string, (s: StoreSettings) => void, string | undefined][] = [
   ["more than 60 express cities", (s) => (s.expressCities = Array.from({ length: 61 }, (_, i) => `City ${i}`)), "expressCities"],
   ["an empty express city", (s) => (s.expressCities = ["Karachi", " "]), "expressCities"],
   ["an express city name over 40 characters", (s) => (s.expressCities = ["x".repeat(41)]), "expressCities"],
-  ["a missing payment method", (s) => (s.payment = s.payment.filter((p) => p.id !== "cod")), "payment"],
+  ["cash on delivery missing from the ways to pay", (s) => (s.payment = []), "payment"],
+  ["a second way to pay the shop cannot handle", (s) => (s.payment = [...s.payment, { id: "bank-transfer" as never, label: "Bank transfer", blurb: "", detail: "", enabled: true }]), "payment"],
   ["a payment method without a name", (s) => (cod(s).label = ""), "payment"],
   ["a payment blurb over 140 characters", (s) => (cod(s).blurb = "x".repeat(141)), "payment"],
   ["a payment detail over 300 characters", (s) => (cod(s).detail = "x".repeat(301)), "payment"],
-  ["every way to pay switched off", (s) => s.payment.forEach((p) => (p.enabled = false)), "payment"],
-  ["bank transfer on without a bank name", (s) => (s.bank.bankName = " "), "bank"],
-  ["bank transfer on without an account title", (s) => (s.bank.accountTitle = ""), "bank"],
-  ["bank transfer on with a very short account number", (s) => (s.bank.accountNumber = "123"), "bank"],
-  ["a bank detail over 60 characters", (s) => (s.bank.iban = "x".repeat(61)), "bank"],
+  ["cash on delivery switched off, the only way to pay", (s) => (cod(s).enabled = false), "payment"],
   ["an announcement switched on without text", (s) => (s.announcement = { enabled: true, text: "  ", href: "" }), "announcement"],
   ["an announcement over 140 characters", (s) => (s.announcement = { enabled: true, text: "x".repeat(141), href: "" }), "announcement"],
   ["an announcement link that runs a script", (s) => (s.announcement = { enabled: true, text: "Sale", href: "javascript:alert(1)" }), "announcement"],
@@ -127,18 +123,9 @@ describe("what the finished settings must satisfy", () => {
     }
   });
 
-  it("does not ask for bank details while bank transfer is switched off", () => {
-    const noBank = settings((s) => {
-      bankTransfer(s).enabled = false;
-      s.bank = { bankName: "", accountTitle: "", accountNumber: "", iban: "" };
-    });
-    expect(problemWithSettings(noBank, products)).toBeNull();
-  });
-
-  it("lets a single delivery option or a single way to pay stay on", () => {
+  it("lets a single delivery option stay on", () => {
     expect(problemWithSettings(settings((s) => (express(s).enabled = false)), products)).toBeNull();
     expect(problemWithSettings(settings((s) => (standard(s).enabled = false)), products)).toBeNull();
-    expect(problemWithSettings(settings((s) => (cod(s).enabled = false)), products)).toBeNull();
   });
 
   it("wants a hero that is on sale, not one that is only a draft or archived", () => {

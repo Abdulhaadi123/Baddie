@@ -145,7 +145,7 @@ with sync_playwright() as p:
         shop.get_by_role("button", name=re.compile(r"^Add to bag")).first.click()
         shop.wait_for_timeout(700)
 
-    def place_order(*, bank=False, code=None):
+    def place_order(*, code=None):
         """Bag already holds something. Goes cart -> checkout -> confirmation; returns (order number, tracking URL)."""
         go_shop("/cart", 1500)
         if code:
@@ -157,8 +157,6 @@ with sync_playwright() as p:
         shop.wait_for_timeout(1500)
         shop.get_by_label("Email", exact=True).fill(SHOPPER)
         fill_checkout_address()
-        if bank:
-            shop.get_by_role("radio", name=re.compile(r"^Bank transfer")).check(force=True)
         shop.get_by_label(re.compile(r"I have read and accept")).check()
         shop.get_by_role("button", name=re.compile(r"Place order")).click()
         shop.wait_for_url(re.compile(r"/order-confirmation"), timeout=25000)
@@ -425,19 +423,19 @@ with sync_playwright() as p:
     r = admin.goto(f"{BASE}/admin/orders/{oid}/print", wait_until="load")
     ok("the printable slip opens without the admin menu", r.status == 200 and admin.locator(".adm-side").count() == 0 and has_text(admin, order_no))
 
-    # a second order: bank transfer, discount code, paid, then cancelled -> stock and coupon come back
+    # a second order: discount code, paid, then cancelled -> stock and coupon come back
     go_admin(f"/admin/inventory?q={SLUG}", 700)
     row_before = admin.get_by_role("row").filter(has_text=PRODUCT).first.inner_text()
     add_to_bag(SLUG)
-    order2, _ = place_order(bank=True, code="baddie10")
+    order2, _ = place_order(code="baddie10")
     go_admin(f"/admin/inventory?q={SLUG}", 700)
     row_after_order = admin.get_by_role("row").filter(has_text=PRODUCT).first.inner_text()
     ok("an order takes a unit off the shelf", row_before != row_after_order, f"{row_before!r} -> {row_after_order!r}")
     open_order(order2)
-    ok("a bank-transfer order starts as awaiting transfer", "Awaiting transfer" in h1(admin), h1(admin))
+    ok("a new order starts as pay on delivery", "Pay on delivery" in h1(admin), h1(admin))
     ok("the discount code is shown on the order", has_text(admin, "BADDIE10"))
     confirm(admin, "Mark as paid", 1800)
-    ok("marking a transfer as received sets it to Paid", re.search(r"\bPaid\b", h1(admin)) is not None and "Awaiting transfer" not in h1(admin), h1(admin))
+    ok("marking the cash as received sets it to Paid", re.search(r"\bPaid\b", h1(admin)) is not None and "Pay on delivery" not in h1(admin), h1(admin))
     admin.get_by_role("button", name=re.compile("Cancel this order")).click()
     admin.get_by_label("Reason").fill("Customer asked to cancel by phone")
     click(admin, "Yes, cancel the order", 2000)
@@ -676,6 +674,22 @@ with sync_playwright() as p:
     go_admin("/admin/settings", 800)
     admin.locator("#delivery").get_by_label("Fee (Rs)").first.fill(old_fee)
     admin.locator("#delivery").get_by_role("button", name="Save delivery").click()
+    admin.wait_for_timeout(1800)
+    reset_shopper()
+
+    go_admin("/admin/settings", 800)
+    pay = admin.locator("#payment")
+    ok("the payment card offers cash on delivery only, with no bank fields", pay.get_by_text("Cash on delivery").count() > 0 and pay.get_by_label(re.compile(r"Bank name|Account number|IBAN")).count() == 0 and pay.get_by_text(re.compile(r"bank transfer", re.I)).count() == 0)
+    old_blurb = pay.get_by_label("One-line summary").input_value()
+    pay.get_by_label("One-line summary").fill(f"Hand the courier the cash {RUN}.")
+    pay.get_by_role("button", name="Save payment").click()
+    admin.wait_for_timeout(1800)
+    add_to_bag(SLUG)
+    go_shop("/checkout", 2200)
+    ok("new wording for cash on delivery reaches checkout", has_text(shop, f"Hand the courier the cash {RUN}"))
+    go_admin("/admin/settings", 800)
+    admin.locator("#payment").get_by_label("One-line summary").fill(old_blurb)
+    admin.locator("#payment").get_by_role("button", name="Save payment").click()
     admin.wait_for_timeout(1800)
     reset_shopper()
 

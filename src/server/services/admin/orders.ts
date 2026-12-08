@@ -1,5 +1,5 @@
 import "server-only";
-import { ORDER_STATUSES, isCancellable, paymentLabel, statusLabel, type FlowStatus, type OrderStatus, type PaymentStatus } from "@/lib/commerce/orders";
+import { ORDER_STATUSES, PAYMENT_STATUSES, isCancellable, paymentLabel, statusLabel, type FlowStatus, type OrderStatus, type PaymentStatus } from "@/lib/commerce/orders";
 import { newId } from "../../auth/tokens";
 import type { Ctx } from "../../context";
 import type { OrderRecord } from "../../db/schema";
@@ -112,15 +112,14 @@ export async function setOrderStatus(ctx: Ctx, actor: Actor, id: string, input: 
   return { ok: true, order: result.order };
 }
 
-/** Records money in or out. Bank-transfer orders go awaiting → paid; cash on delivery goes unpaid → paid; a paid order can be refunded. */
+/** Records money in or out: cash collected by the courier moves an order from unpaid to paid, and a paid order can be refunded. */
 export async function setPaymentStatus(ctx: Ctx, actor: Actor, id: string, status: PaymentStatus, note?: string): Promise<Result<{ order: OrderRecord }>> {
+  if (!PAYMENT_STATUSES.some((s) => s.id === status)) return { ok: false, error: "That is not a valid payment status." };
   const now = ctx.now();
   return ctx.db.transaction(async (tx): Promise<Result<{ order: OrderRecord }>> => {
     const order = await tx.get("orders", id);
     if (!order) return { ok: false, error: NOT_FOUND };
     if (order.paymentStatus === status) return { ok: false, error: `Payment is already marked “${paymentLabel(status)}”.` };
-    if (status === "unpaid" && order.paymentMethod !== "cod") return { ok: false, error: "A bank-transfer order is either awaiting the transfer, paid or refunded." };
-    if (status === "awaiting-transfer" && order.paymentMethod !== "bank-transfer") return { ok: false, error: "A cash-on-delivery order has no transfer to wait for." };
     if (status === "refunded" && order.paymentStatus !== "paid") return { ok: false, error: "Only a payment that was received can be refunded." };
     if (order.paymentStatus === "refunded") return { ok: false, error: "A refunded order cannot be changed. Place a new order instead." };
     const text = clean(note, 200);

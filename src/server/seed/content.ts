@@ -21,12 +21,12 @@ const FAQ: Faq[] = [
   {
     group: "Orders and payment",
     q: "How can I pay?",
-    a: "Cash on delivery or bank transfer. We do not take cards online yet. With cash on delivery you pay the courier when the parcel arrives and you can check it first.",
+    a: "Cash on delivery. You pay the courier in cash when the parcel arrives, and you can check it first. We do not take cards or online payments yet.",
   },
   {
     group: "Orders and payment",
-    q: "How does bank transfer work?",
-    a: "After you place the order, the confirmation page shows our account details and your order number to use as the transfer reference. We confirm the order once the transfer reaches us, then box it.",
+    q: "Do I pay anything before the parcel arrives?",
+    a: "No. Nothing is charged online. Keep the exact amount in cash ready for the courier, and check the parcel before you hand it over.",
   },
   {
     group: "Orders and payment",
@@ -185,7 +185,7 @@ export const seedPages = (): PageRecord[] => [
     [
       "arrival",
       "When it arrives",
-      "The courier calls the phone number on your order before delivery, so please keep it on. If nobody can receive the parcel they try again the next working day.\n\n- **Cash on delivery:** keep the exact amount ready. You can check the parcel before paying.\n- **Bank transfer:** nothing to pay at the door. We ship once the transfer has reached us.\n- **Wrong address or number:** contact us as soon as you notice and we will update it before the parcel is handed over.",
+      "The courier calls the phone number on your order before delivery, so please keep it on. If nobody can receive the parcel they try again the next working day.\n\n- **Cash on delivery:** keep the exact amount ready. You can check the parcel before paying.\n- **Wrong address or number:** contact us as soon as you notice and we will update it before the parcel is handed over.",
     ],
     ["outside", "Outside Pakistan", "We deliver within Pakistan only for now. When international delivery starts it will be listed here first."],
   ]),
@@ -235,7 +235,7 @@ export const seedPages = (): PageRecord[] => [
     [
       "collect",
       "What we collect",
-      "- **Order details:** your name, phone number, email, delivery and billing address, and what you ordered.\n- **Account details:** your name, email, phone, saved addresses, wishlist and a password (kept as a one-way hash, never in plain text).\n- **Messages:** what you write to us through the contact form, email or WhatsApp.\n- **Preferences:** items in your bag, recently viewed fragrances and your newsletter choice.\n\nWe never ask for card numbers. Payment is cash on delivery or bank transfer.",
+      "- **Order details:** your name, phone number, email, delivery and billing address, and what you ordered.\n- **Account details:** your name, email, phone, saved addresses, wishlist and a password (kept as a one-way hash, never in plain text).\n- **Messages:** what you write to us through the contact form, email or WhatsApp.\n- **Preferences:** items in your bag, recently viewed fragrances and your newsletter choice.\n\nWe never ask for card numbers. Payment is cash on delivery.",
     ],
     [
       "use",
@@ -245,7 +245,7 @@ export const seedPages = (): PageRecord[] => [
     [
       "share",
       "Who we share it with",
-      "Only the people who help us deliver your order:\n\n- The courier, who needs your name, phone number and address.\n- Our bank, when you pay by transfer.\n- Hosting and email services that run the shop for us, under terms that protect your data.\n\nWe do not sell or rent personal information. We may disclose it where the law requires.",
+      "Only the people who help us deliver your order:\n\n- The courier, who needs your name, phone number and address.\n- Our bank, when we send you a refund.\n- Hosting and email services that run the shop for us, under terms that protect your data.\n\nWe do not sell or rent personal information. We may disclose it where the law requires.",
     ],
     [
       "storage",
@@ -283,7 +283,7 @@ export const seedPages = (): PageRecord[] => [
     [
       "prices",
       "Prices and payment",
-      "All prices are in Pakistani rupees (PKR) and include applicable taxes unless stated. Delivery is shown separately at checkout; standard delivery is free over {{freeShippingThreshold}}.\n\nYou can pay by cash on delivery or bank transfer. For bank transfers we confirm and ship once the money reaches us. Discount codes have their own conditions, shown when you apply them, and one code works per order.",
+      "All prices are in Pakistani rupees (PKR) and include applicable taxes unless stated. Delivery is shown separately at checkout; standard delivery is free over {{freeShippingThreshold}}.\n\nYou pay by cash on delivery: the courier collects the amount in cash when the parcel arrives. Discount codes have their own conditions, shown when you apply them, and one code works per order.",
     ],
     [
       "delivery",

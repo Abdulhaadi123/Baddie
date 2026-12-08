@@ -20,7 +20,7 @@ ADMIN_EMAIL=you@yourshop.com ADMIN_NAME="Your Name" ADMIN_PASSWORD="a long passp
 
 Remove `ADMIN_PASSWORD` from the environment afterwards. A staff password needs at least 12 characters and is refused if it is a very common one, a single repeated character, contains the person's email address or is just their first name.
 
-Then sign in at `/admin`. The dashboard opens with a short "Before you open the doors" checklist: set the shop email, add a WhatsApp number (or leave it off), replace the sample bank details (or switch bank transfer off), check the delivery fees, put a fragrance on sale and invite a second person.
+Then sign in at `/admin`. The dashboard opens with a short "Before you open the doors" checklist: set the shop email, add a WhatsApp number (or leave it off), check the delivery fees, put a fragrance on sale and invite a second person.
 
 ### Other command-line helpers
 
@@ -72,7 +72,7 @@ Team, then Invite someone: name, email and a role. The person gets an email with
 
 ## 4. Day-to-day
 
-**Orders.** The list filters by stage (to do, placed, confirmed, boxed, shipped, out for delivery, delivered, cancelled) and by payment, and searches number, name, email, phone, city and tracking number. An order page moves it along with a note the customer sees on their tracking page, optionally emails them, takes payment ("Mark as paid" after a bank transfer arrives, or on delivery for cash), adds courier tracking (a tracking link must start with `http://` or `https://`; anything else, such as `javascript:`, is refused), keeps private internal notes, prints a packing slip and resends the confirmation. Cancelling puts the stock back and records whether a refund is due.
+**Orders.** The list filters by stage (to do, placed, confirmed, boxed, shipped, out for delivery, delivered, cancelled) and by payment, and searches number, name, email, phone, city and tracking number. An order page moves it along with a note the customer sees on their tracking page, optionally emails them, takes payment (cash on delivery: the order turns "Paid" by itself when you mark it delivered, or use "Mark as paid" once the money reaches you), adds courier tracking (a tracking link must start with `http://` or `https://`; anything else, such as `javascript:`, is refused), keeps private internal notes, prints a packing slip and resends the confirmation. Cancelling puts the stock back and records whether a refund is due.
 
 **Products.** New products start as drafts and stay hidden until put on sale ("Hide" and "Publish" are one click in the list). Each has a name, optional web address, tagline, kind, line, gender, concentration, SKU, price and optional sale price, sizes with their own stock, notes (top, heart, base), colours for the bottle, badges, pictures (upload, reorder, alt text) and, for sets, what is inside. Archived products disappear from the shop but keep their order history; a product with orders cannot be deleted, only archived.
 
@@ -94,7 +94,7 @@ Team, then Invite someone: name, email and a role. The person gets an email with
 * **Brand principles**: the short rules on the home page and the story page (up to six).
 * **Announcement bar**: a bar above the header with a message and an optional link. Placeholders such as `{{freeShippingThreshold}}` are filled in from the settings, so the text never goes out of date. Visitors can close it; changing the message opens it again for them.
 * **Delivery**: standard and express (fee, estimate, note) and the free-delivery threshold.
-* **Payment methods**: cash on delivery and bank transfer, with the bank details shown after checkout. No real payment is taken.
+* **Payment**: cash on delivery is the only way to pay, so only its wording (name, one-line summary, details) can be changed here. Nothing is charged online.
 * **Taking orders**: a switch to pause checkout, with your own message.
 * **Returns and stock**: the return window in days and the low-stock level.
 * **Home page**: the hero fragrance and the featured picks.

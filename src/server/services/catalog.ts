@@ -20,15 +20,23 @@ export interface Catalog {
 }
 
 export function toPublicSettings(s: StoreSettings): PublicSettings {
+  // a database saved while bank transfer existed may still hold bank details: they must never reach a visitor's browser
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { bank, updatedAt, ...rest } = s;
+  const { updatedAt, bank, ...rest } = s as StoreSettings & { bank?: unknown };
   return rest;
 }
 
-/** Stored settings over the defaults, so a setting added in a later version has a sensible value in an older database. */
+/**
+ * Stored settings over the defaults, so a setting added in a later version has a sensible value in an older database.
+ * Settings saved while other ways to pay existed keep only the ones that still do (and the bank details that went with
+ * them are dropped), and cash on delivery cannot be off while it is the only way to pay.
+ */
 export async function loadSettings(db: Reader): Promise<SettingsRecord> {
   const stored = await db.get("settings", "store");
-  return { ...DEFAULT_SETTINGS, ...stored, id: "store" };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { bank, ...merged } = { ...DEFAULT_SETTINGS, ...stored, id: "store" as const } as SettingsRecord & { bank?: unknown };
+  const known = merged.payment.filter((p) => DEFAULT_SETTINGS.payment.some((d) => d.id === p.id)).map((p) => ({ ...p, enabled: true }));
+  return { ...merged, payment: known.length ? known : DEFAULT_SETTINGS.payment };
 }
 
 export async function loadCatalog(db: Reader): Promise<Catalog> {

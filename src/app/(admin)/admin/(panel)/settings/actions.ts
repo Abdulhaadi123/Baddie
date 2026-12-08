@@ -103,19 +103,11 @@ export const saveDeliveryAction = adminAction("settings:write", async (call, for
 
 /* ------------------------------------------------------------------------------------------------ payment */
 
+// cash on delivery is the only way to pay, so there is nothing to switch on or off: only its wording is edited
 const payment = z.object({
-  codEnabled: flag,
   codLabel: text("the cash on delivery name", { min: 1, max: 40 }),
   codBlurb: text("the cash on delivery summary", { max: 140 }),
   codDetail: text("the cash on delivery details", { max: 300 }),
-  bankEnabled: flag,
-  bankLabel: text("the bank transfer name", { min: 1, max: 40 }),
-  bankBlurb: text("the bank transfer summary", { max: 140 }),
-  bankDetail: text("the bank transfer details", { max: 300 }),
-  bankName: text("the bank name", { max: 60 }),
-  accountTitle: text("the account title", { max: 60 }),
-  accountNumber: text("the account number", { max: 60 }),
-  iban: text("the IBAN", { max: 60 }),
 });
 
 export const savePaymentAction = adminAction("settings:write", async (call, formData) => {
@@ -123,13 +115,7 @@ export const savePaymentAction = adminAction("settings:write", async (call, form
   const p = parse(payment, form);
   if (!p.ok) return p.state;
   const d = p.data;
-  return save(call, form, {
-    payment: [
-      { id: "cod", label: d.codLabel, blurb: d.codBlurb, detail: d.codDetail, enabled: d.codEnabled },
-      { id: "bank-transfer", label: d.bankLabel, blurb: d.bankBlurb, detail: d.bankDetail, enabled: d.bankEnabled },
-    ],
-    bank: { bankName: d.bankName, accountTitle: d.accountTitle, accountNumber: d.accountNumber, iban: d.iban },
-  });
+  return save(call, form, { payment: [{ id: "cod", label: d.codLabel, blurb: d.codBlurb, detail: d.codDetail, enabled: true }] });
 });
 
 /* ------------------------------------------------------------------------------------------------ taking orders, returns, stock */

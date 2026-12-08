@@ -9,7 +9,7 @@ import { MAX_UPLOAD_BYTES, deleteMedia, listMedia, saveUpload } from "@/server/s
 import { problemWithSettings, setupChecklist, updateSettings } from "@/server/services/admin/settings";
 import { setOrderStatus } from "@/server/services/admin/orders";
 import type { Actor } from "@/server/services/audit";
-import { loadCatalog, loadSettings } from "@/server/services/catalog";
+import { loadCatalog, loadSettings, toPublicSettings } from "@/server/services/catalog";
 import { registerCustomer } from "@/server/services/customers";
 import { submitContact, subscribeToNewsletter } from "@/server/services/engagement";
 import { placeOrder } from "@/server/services/orders";
@@ -42,18 +42,39 @@ describe("settings", () => {
     expect(catalog.settings.announcement.enabled).toBe(true);
   });
 
-  it("never exposes the bank account to the public catalogue", async () => {
-    await updateSettings(t.ctx, staff, { bank: { bankName: "Meezan", accountTitle: "BADDIE Pvt Ltd", accountNumber: "0123456789", iban: "PK36MEZN0001230123456789" } });
+  it("cleans up settings saved while bank transfer existed: only cash on delivery is left, and no bank account reaches the public catalogue", async () => {
+    const [cod] = DEFAULT_SETTINGS.payment;
+    await t.ctx.db.update("settings", "store", {
+      payment: [{ ...cod, enabled: false }, { id: "bank-transfer", label: "Bank transfer", blurb: "Pay by bank transfer.", detail: "See next page.", enabled: true }],
+      bank: { bankName: "Meezan", accountTitle: "BADDIE Pvt Ltd", accountNumber: "0123456789", iban: "PK36MEZN0001230123456789" },
+    } as never);
+    const loaded = await loadSettings(t.ctx.db);
+    expect(loaded.payment.map((p) => [p.id, p.enabled])).toEqual([["cod", true]]);
+    expect(loaded).not.toHaveProperty("bank");
     const json = JSON.stringify((await loadCatalog(t.ctx.db)).settings);
-    expect(json).not.toContain("0123456789");
-    expect(json).not.toContain("Meezan");
+    for (const secret of ["0123456789", "Meezan", "PK36MEZN", "bank-transfer", "BADDIE Pvt Ltd"]) expect(json, secret).not.toContain(secret);
+    expect(toPublicSettings({ ...loaded, bank: { accountNumber: "0123456789" } } as never)).not.toHaveProperty("bank");
+  });
+
+  it("falls back to the default way to pay when an old record lists only ways that no longer exist", async () => {
+    await t.ctx.db.update("settings", "store", { payment: [{ id: "bank-transfer", label: "Bank transfer", blurb: "", detail: "", enabled: true }] } as never);
+    expect((await loadSettings(t.ctx.db)).payment).toEqual(DEFAULT_SETTINGS.payment);
+  });
+
+  it("saves new wording for cash on delivery and rewrites an old record without the bank account", async () => {
+    await t.ctx.db.update("settings", "store", { bank: { bankName: "Meezan", accountTitle: "T", accountNumber: "0123456789", iban: "" } } as never);
+    const [cod] = DEFAULT_SETTINGS.payment;
+    expect((await updateSettings(t.ctx, staff, { payment: [{ ...cod, label: "Pay when it arrives", blurb: "Cash to the courier." }] })).ok).toBe(true);
+    const stored = (await t.ctx.db.get("settings", "store"))!;
+    expect(stored.payment).toEqual([{ ...cod, label: "Pay when it arrives", blurb: "Cash to the courier." }]);
+    expect(JSON.stringify(stored)).not.toContain("0123456789");
   });
 
   it("writes the names of what changed to the audit log, never the values", async () => {
-    await updateSettings(t.ctx, staff, { bank: { bankName: "Meezan", accountTitle: "BADDIE Pvt Ltd", accountNumber: "0123456789", iban: "" }, hours: "Daily 10–8" });
+    await updateSettings(t.ctx, staff, { phone: "0300 9998887", hours: "Daily 10–8" });
     const entry = (await t.ctx.db.find("audit", { where: { action: "settings.update" } }))[0];
-    expect((entry.meta as { changed: string[] }).changed.sort()).toEqual(["bank", "hours"]);
-    expect(JSON.stringify(entry)).not.toContain("0123456789");
+    expect((entry.meta as { changed: string[] }).changed.sort()).toEqual(["hours", "phone"]);
+    expect(JSON.stringify(entry)).not.toContain("9998887");
   });
 
   it("does nothing, and writes nothing, when nothing changed", async () => {
@@ -66,7 +87,8 @@ describe("settings", () => {
   it("will not leave the shop unable to sell", async () => {
     expect(await updateSettings(t.ctx, staff, { delivery: DEFAULT_SETTINGS.delivery.map((d) => ({ ...d, enabled: false })) })).toMatchObject({ ok: false, field: "delivery" });
     expect(await updateSettings(t.ctx, staff, { payment: DEFAULT_SETTINGS.payment.map((p) => ({ ...p, enabled: false })) })).toMatchObject({ ok: false, field: "payment" });
-    expect(await updateSettings(t.ctx, staff, { payment: DEFAULT_SETTINGS.payment.map((p) => (p.id === "cod" ? { ...p, enabled: false } : p)), bank: { bankName: "", accountTitle: "", accountNumber: "", iban: "" } })).toMatchObject({ ok: false, field: "bank" });
+    expect(await updateSettings(t.ctx, staff, { payment: [] })).toMatchObject({ ok: false, field: "payment" });
+    expect(await updateSettings(t.ctx, staff, { payment: [...DEFAULT_SETTINGS.payment, { id: "bank-transfer" as never, label: "Bank transfer", blurb: "", detail: "", enabled: true }] })).toMatchObject({ ok: false, field: "payment" });
     expect((await loadSettings(t.ctx.db)).delivery.every((d) => d.enabled)).toBe(true);
   });
 
@@ -102,11 +124,11 @@ describe("settings", () => {
   it("tells the owner what is still to do before launch", async () => {
     let list = await setupChecklist(t.ctx.db);
     expect(list.find((i) => i.id === "email")!.done).toBe(false);
-    expect(list.find((i) => i.id === "bank")!.done).toBe(false);
     expect(list.find((i) => i.id === "products")!.done).toBe(true);
-    await updateSettings(t.ctx, staff, { email: "orders@mybaddie.pk", whatsappNumber: "923001234567", bank: { bankName: "Meezan", accountTitle: "BADDIE Pvt Ltd", accountNumber: "0123456789", iban: "" } });
+    expect(list.map((i) => i.id)).toEqual(["email", "whatsapp", "delivery", "products", "team"]); // no bank details to replace any more
+    await updateSettings(t.ctx, staff, { email: "orders@mybaddie.pk", whatsappNumber: "923001234567" });
     list = await setupChecklist(t.ctx.db);
-    expect(list.filter((i) => ["email", "whatsapp", "bank"].includes(i.id)).every((i) => i.done)).toBe(true);
+    expect(list.filter((i) => ["email", "whatsapp"].includes(i.id)).every((i) => i.done)).toBe(true);
   });
 });
 

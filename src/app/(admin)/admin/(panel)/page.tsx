@@ -60,7 +60,7 @@ export default async function DashboardPage() {
             value={data.toProcess}
             href="/admin/orders?status=open"
             tone={data.toProcess > 0 ? "bad" : undefined}
-            note={data.awaitingTransfer ? `${plural(data.awaitingTransfer, "order")} waiting for a bank transfer` : "New and confirmed orders"}
+            note="New and confirmed orders"
           />
         ) : (
           <Stat label="Customers" value={data.customers.total} note={`${data.customers.joinedThisMonth} joined this month`} />

@@ -158,7 +158,6 @@ export function CheckoutPage({ saved }: { saved: SavedAddress[] }) {
   }, [delivery, pricing.expressAvailable, setDelivery]);
 
   const feeOf = (id: DeliveryId) => computeTotals(pricing.lines, { coupon, settings, delivery: id, city: city || undefined }).shipping;
-  const bank = payment === "bank-transfer";
   const chosenDelivery: DeliveryId = pricing.expressAvailable && delivery === "express" ? "express" : "standard";
 
   const pickSaved = (id: string) => {
@@ -330,16 +329,15 @@ export function CheckoutPage({ saved }: { saved: SavedAddress[] }) {
           </div>
         </Step>
 
-        <Step n={4} title="Payment" hint="You pay when the parcel arrives, or by bank transfer. We never ask for card details.">
+        <Step n={4} title="Payment" hint="You pay in cash when the parcel arrives. We never ask for card details.">
           <div className="grid gap-3" role="radiogroup" aria-label="Payment method">
             {payments.map((m) => (
-              <Choice key={m.id} name="payment" checked={payment === m.id} onChange={() => setPayment(m.id)} title={m.label} meta={m.id === "cod" ? <Banknote className="h-4 w-4" aria-hidden="true" /> : undefined}>
+              <Choice key={m.id} name="payment" checked={payment === m.id} onChange={() => setPayment(m.id)} title={m.label} meta={<Banknote className="h-4 w-4" aria-hidden="true" />}>
                 <span className="micro mt-1 block !text-[0.88rem]">{m.blurb}</span>
                 {payment === m.id && <span className="micro mt-2 block !text-[0.88rem] text-fg">{m.detail}</span>}
               </Choice>
             ))}
           </div>
-          {bank && <p className="micro mt-4">You will see the bank account details on the next page, with your order number to use as the payment reference.</p>}
         </Step>
 
         <Step n={5} title="Billing and notes">
@@ -415,7 +413,7 @@ export function CheckoutPage({ saved }: { saved: SavedAddress[] }) {
           <SubmitButton busy={sending} className="btn-flag w-full">
             {sending ? "Placing your order" : `Place order · ${formatPKR(pricing.total)}`}
           </SubmitButton>
-          <p className="micro text-center">{payment === "cod" ? "You pay in cash when it arrives." : "You will see the transfer details on the next page."}</p>
+          <p className="micro text-center">You pay in cash when it arrives.</p>
         </div>
       </aside>
     </form>

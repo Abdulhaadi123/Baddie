@@ -160,19 +160,28 @@ describe("placing an order", () => {
     expect(await t.ctx.db.count("orders")).toBe(0);
   });
 
-  it("bank transfer orders start as awaiting transfer and the email carries the account details", async () => {
-    const r = await placeOrder(t.ctx, checkout({ paymentMethod: "bank-transfer" }), guest);
-    expect(r.ok && r.order.paymentStatus).toBe("awaiting-transfer");
+  it("orders are paid in cash on delivery: they start unpaid and the email says to have the money ready", async () => {
+    const r = await placeOrder(t.ctx, checkout(), guest);
+    expect(r.ok && [r.order.paymentMethod, r.order.paymentStatus]).toEqual(["cod", "unpaid"]);
     const mail = t.mailer.sent.find((m) => m.kind === "order-confirmation")!;
-    expect(mail.text).toMatch(/IBAN: PK00/);
-    expect(mail.text).toContain("Reference: BD-10241");
+    expect(mail.text).toMatch(/How to pay\n\s+Cash on delivery\. Please have Rs [\d,]+ in cash ready when the parcel arrives\./);
+    expect(mail.text).not.toMatch(/IBAN|Account number|transfer/i);
   });
 
-  it("refuses a payment method the shop has switched off", async () => {
+  it("refuses any other way to pay, whatever it is called, and takes nothing", async () => {
+    for (const method of ["bank-transfer", "card", "COD", "", undefined, null, 42]) {
+      const r = await placeOrder(t.ctx, checkout({ paymentMethod: method as never }), guest);
+      expect(r, String(method)).toMatchObject({ ok: false, error: expect.stringMatching(/Cash on delivery is the only way to pay/) });
+    }
+    expect(await t.ctx.db.count("orders")).toBe(0);
+    expect(await t.ctx.db.count("rateLimits")).toBe(0);
+    expect(await stockOf(t, "red-flag", "10ml")).toBe(48);
+  });
+
+  it("still takes orders from a database whose settings once switched cash on delivery off", async () => {
     const s = (await t.ctx.db.get("settings", "store"))!;
-    await t.ctx.db.update("settings", "store", { payment: s.payment.map((p) => (p.id === "bank-transfer" ? { ...p, enabled: false } : p)) });
-    const r = await placeOrder(t.ctx, checkout({ paymentMethod: "bank-transfer" }), guest);
-    expect(r.ok).toBe(false);
+    await t.ctx.db.update("settings", "store", { payment: s.payment.map((p) => ({ ...p, enabled: false })) });
+    expect((await placeOrder(t.ctx, checkout(), guest)).ok).toBe(true);
   });
 
   it("stops everything when the shop has closed orders", async () => {
@@ -369,7 +378,7 @@ describe("cancelling as a shopper", () => {
     await t.ctx.db.update("orders", boxed.order.id, { status: "packed" });
     const a = await cancelOrderForShopper(t.ctx, { number: boxed.order.number, proof: { token: boxed.token } });
     expect(a.ok === false && a.error).toMatch(/already been boxed/);
-    const paid = await place({ paymentMethod: "bank-transfer" });
+    const paid = await place();
     await t.ctx.db.update("orders", paid.order.id, { paymentStatus: "paid", status: "confirmed" });
     const b = await cancelOrderForShopper(t.ctx, { number: paid.order.number, proof: { token: paid.token } });
     expect(b.ok === false && b.error).toMatch(/already been paid/);

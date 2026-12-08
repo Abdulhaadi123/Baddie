@@ -197,7 +197,7 @@ export function ProductHero({ detail }: { detail: ProductDetail }) {
             <Banknote className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <div>
               <p className="text-[0.92rem] font-semibold leading-tight">Cash on delivery</p>
-              <p className="micro mt-1">Or pay by bank transfer at checkout</p>
+              <p className="micro mt-1">Pay the courier when your parcel arrives</p>
             </div>
           </li>
           <li className="flex gap-3.5">

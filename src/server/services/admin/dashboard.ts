@@ -20,7 +20,6 @@ export interface Dashboard {
   month: { orders: number; revenue: number };
   /** orders that still need the shop to do something */
   toProcess: number;
-  awaitingTransfer: number;
   lowStock: { productId: string; name: string; size: string | null; stock: number }[];
   outOfStock: number;
   newMessages: number;
@@ -82,7 +81,6 @@ export async function loadDashboard(db: Reader, now: Date): Promise<Dashboard> {
     week: sum(since(7)),
     month: sum(since(30)),
     toProcess: orders.filter((o) => o.status === "pending" || o.status === "confirmed").length,
-    awaitingTransfer: orders.filter((o) => o.paymentStatus === "awaiting-transfer" && o.status !== "cancelled").length,
     lowStock: lowStock.slice(0, 8),
     outOfStock,
     newMessages: messages,

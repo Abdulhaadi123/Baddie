@@ -44,19 +44,7 @@ async function send(ctx: Ctx, mail: { to: string; subject: string; text: string;
 
 /** The customer's confirmation, plus (unless `shopCopy` is false, as when the shop re-sends it) a heads-up to the shop's own address. */
 export async function sendOrderPlaced(ctx: Ctx, order: Order, settings: StoreSettings, opts: { shopCopy?: boolean } = {}): Promise<void> {
-  const bank = order.paymentMethod === "bank-transfer";
-  const how = bank
-    ? [
-        "How to pay",
-        `  ${paymentMethodLabel(settings, "bank-transfer")}. Please transfer ${formatPKR(order.total)} to:`,
-        `  Bank: ${settings.bank.bankName}`,
-        `  Account title: ${settings.bank.accountTitle}`,
-        `  Account number: ${settings.bank.accountNumber}`,
-        `  IBAN: ${settings.bank.iban}`,
-        `  Reference: ${order.number}`,
-        "  We confirm and box your order once the transfer reaches us.",
-      ]
-    : ["How to pay", `  ${paymentMethodLabel(settings, "cod")}. Please have ${formatPKR(order.total)} ready when the parcel arrives.`];
+  const how = ["How to pay", `  ${paymentMethodLabel(settings, order.paymentMethod)}. Please have ${formatPKR(order.total)} in cash ready when the parcel arrives.`];
   await Promise.all([
     send(ctx, {
       to: order.customer.email,
@@ -83,7 +71,7 @@ export async function sendOrderCancelled(ctx: Ctx, order: Order, settings: Store
       to: order.customer.email,
       kind: "order-cancelled",
       subject: `${settings.name} order ${order.number} was cancelled`,
-      text: [`Hi ${order.customer.name.split(/\s+/)[0]},`, "", `Your order ${order.number} was cancelled${by === "customer" ? " at your request" : ""}.${reason ? ` ${reason}` : ""}`, "", "Nothing has been charged. If you paid by bank transfer, reply to this email and we will refund you.", "", `${settings.name}`].join("\n"),
+      text: [`Hi ${order.customer.name.split(/\s+/)[0]},`, "", `Your order ${order.number} was cancelled${by === "customer" ? " at your request" : ""}.${reason ? ` ${reason}` : ""}`, "", "Nothing has been charged, so there is nothing to pay at the door.", "", `${settings.name}`].join("\n"),
     }),
     ...(by === "customer"
       ? [send(ctx, { to: settings.email, kind: "order-cancelled-by-customer", subject: `Order ${order.number} was cancelled by the customer`, text: `${order.customer.name} cancelled ${order.number} (${formatPKR(order.total)}).\n\n${ctx.siteUrl}/admin/orders/${order.id}` })]

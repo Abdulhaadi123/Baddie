@@ -150,6 +150,8 @@ function normalizeLines(raw: CheckoutPayload["lines"]): { productId: string; var
 }
 
 export async function placeOrder(ctx: Ctx, input: CheckoutPayload & { expectedTotal?: number }, shopper: Shopper): Promise<PlaceResult> {
+  // cash on delivery is the only way to pay: a page that is out of date, or a hand-made request, is told so instead of guessed at
+  if ((input.paymentMethod as string) !== "cod") return fail("Cash on delivery is the only way to pay right now. Please reload the page and try again.");
   const lines = normalizeLines(input.lines);
   if (lines.length === 0) return fail("Your bag is empty.");
   if (lines.length > 30) return fail("That is a lot of different items for one order. Please split it into two orders.");
@@ -162,7 +164,7 @@ export async function placeOrder(ctx: Ctx, input: CheckoutPayload & { expectedTo
     shipping: asForm(cleanAddress(input.shipping)),
     billingSameAsShipping: input.billingSameAsShipping !== false,
     billing: asForm(cleanAddress(input.billing)),
-    paymentMethod: input.paymentMethod === "bank-transfer" ? "bank-transfer" : "cod",
+    paymentMethod: "cod",
     delivery: input.delivery === "express" ? "express" : "standard",
     giftWrap: input.giftWrap === true,
     giftNote: clipBlock(input.giftNote, LIMITS_TEXT.giftNote + 1),
